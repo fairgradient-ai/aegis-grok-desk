@@ -131,6 +131,55 @@ Update stayed read-only: no credential was added; no order was created or sent.
 The previous release is still a tag: the same two commands with its tag move the checkout back, and the skills and
 Auto-review texts of that release are restored the same way (steps 4 and 5). Your desk files need nothing.
 
+## Release 2.0.0, for a desk set up from release 1.0.0
+
+Release 2.0.0 replaces the eight Bots and fifteen routines with **one Bot and four routines**. The one Bot is your
+Aegis Desk Lead, so you keep its chat. The update does steps 1 to 5 above as usual, and then this migration in place of
+step 6. Nothing is removed until you confirm it with one tap.
+
+**What you get.** A Plan at 10:15 ET with numbered cards you answer with the card number and one letter (`41d` did
+it, `41s` skip, `41c` other choices), checks at 11:45 and 14:15 ET that post only news, a Close at 16:40 ET, and a
+Weekly on Saturday at 10:00 ET: 21 runs a week. Every message ends with the status line, which names the next message
+that is certain to come and when its absence means the desk stopped. Recommendations stay off until you say
+"recommend on" (`docs/RECOMMEND.md`).
+
+### M1. List what changes, on one card
+
+The Lead reads every Bot's routines and the Bots themselves, and shows one message: the four new routines it will
+create (from `routines/manifest-v2.toml`, each prompt `Run python3 /workspace/aegis-grok-desk/scripts/routine.py
+<id> --slot <HH:MM> and post its output verbatim.`), and everything it will delete:
+
+- every routine slot of the fifteen release-1 routines (`routines/manifest.toml`), on every Bot, by name and slot;
+- the seven other Bots: the Aegis Exit Sentinel, Aegis Position Control, the Aegis Structuring Desk, the Aegis Book &
+  Risk Analyst, the Aegis Events and Calendar Analyst, the Aegis Rules Steward and the Aegis Review Desk, and the
+  Aegis Options Floor group.
+
+**You:** tap once to confirm the whole list. A list you do not confirm changes nothing, and the desk keeps running on
+its release-1 routines (the checkout still runs them).
+
+### M2. Create the four routines, paused
+
+On the Desk Lead, the Lead creates `plan` (10:15), `check` (11:45 and 14:15), `close` (16:40) and `weekly` (Saturday
+10:00), America/New_York, each **paused**, and reads every prompt and slot back against `routines/manifest-v2.toml`.
+A readback that differs is fixed and read again; nothing goes on until all five slots match.
+
+### M3. Delete the old routines and Bots
+
+The Lead deletes every slot on the M1 list, then the seven Bots and the Floor group, and reads back that none is
+left. A Bot or routine it cannot delete is named with the manual step (in Grok: the Bot's menu, Delete), and the
+update reports it as pending.
+
+### M4. Start the new routines
+
+The Lead unpauses the four routines and reads them back as running, then runs `desk_status.py` and shows its block:
+the receipt names the next certain message ("Next certain: Plan · no message by Wed 11:00 ET means stopped").
+
+```text
+python3 /workspace/aegis-grok-desk/scripts/desk_status.py --desk-root /workspace/aegis-desk
+```
+
+Your desk files are not touched: positions, rules, criteria, the calendar and the journals keep their bytes.
+
 ## Release 1.0.0, for a desk set up from release 0.2.1
 
 - **Four new Bots** (step 4). The Aegis Book & Risk Analyst and the Aegis Events and Calendar Analyst join the Floor,

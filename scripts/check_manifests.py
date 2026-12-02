@@ -137,6 +137,7 @@ DESK_RULE = "rules/aegis-desk.mdc"
 DESK_RULE_PARAGRAPH_START = "This desk never places"
 DESK_RULE_MIRRORS = ("GEMINI.md", "AGENTS.md")
 ROUTINES_MANIFEST = "routines/manifest.toml"
+ROUTINES_MANIFEST_V2 = "routines/manifest-v2.toml"
 ROUTINES_AUTOREVIEW = "routines/autoreview.toml"
 # argparse actions that consume no value on the command line.
 NO_VALUE_ACTIONS = frozenset({"store_true", "store_false", "store_const", "append_const", "count", "help", "version"})
@@ -618,11 +619,14 @@ def check_step(spec: ParserSpec, tool_rel: str, tokens: Sequence[str]) -> List[s
     return problems
 
 
-def check_routines_manifest(root: str, errors: List[str]) -> int:
-    """The routine manifest and its Auto-review texts (module notes); returns the number of routines."""
-    path = os.path.join(root, ROUTINES_MANIFEST)
+def check_routines_manifest(root: str, errors: List[str], rel: str = ROUTINES_MANIFEST, required: bool = True) -> int:
+    """A routine manifest and, for ``routines/manifest.toml``, its Auto-review texts (module notes); returns the number
+    of routines. ``routines/manifest-v2.toml`` (the one Bot's schedule) is optional and checked the same way."""
+    ROUTINES_MANIFEST = rel  # noqa: N806 - the label every message below names
+    path = os.path.join(root, rel)
     if not os.path.isfile(path):
-        errors.append(f"{ROUTINES_MANIFEST}: missing")
+        if required:
+            errors.append(f"{ROUTINES_MANIFEST}: missing")
         return 0
     try:
         text = read_text(root, ROUTINES_MANIFEST)
@@ -667,7 +671,7 @@ def check_routines_manifest(root: str, errors: List[str]) -> int:
                     errors.append(f"{label}: step {step!r}: {spec}")
                     continue
                 errors.extend(f"{label}: step {step!r}: {problem}" for problem in check_step(spec, tool_rel, tokens))
-    if manifest.routines:
+    if manifest.routines and required:
         check_autoreview(root, manifest, errors)
     return len(manifest.routines)
 
@@ -730,6 +734,7 @@ def run(root: str) -> Dict[str, Any]:
     check_template_release(root, version, errors)
     check_desk_rule_mirrors(root, errors)
     routine_count = check_routines_manifest(root, errors)
+    check_routines_manifest(root, errors, ROUTINES_MANIFEST_V2, required=False)
 
     return {
         "ok": not errors,

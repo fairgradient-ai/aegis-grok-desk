@@ -989,6 +989,19 @@ def build_parser(release: str) -> contract.ReadOnlyParser:
     return parser
 
 
+def load_for(routine_id: Optional[str]) -> routines.Manifest:
+    """The manifest that names ``routine_id``: the schema-2 schedule (``routines/manifest-v2.toml``) for its four ids,
+    else ``routines/manifest.toml`` (``MANIFEST_PATH`` overrides both: the test seam)."""
+    if MANIFEST_PATH is not None:
+        return routines.load_manifest(MANIFEST_PATH)
+    v2 = routines.manifest_v2_path()
+    if routine_id is not None and os.path.isfile(v2):
+        schedule = routines.load_manifest(v2)
+        if schedule.by_id(routine_id) is not None:
+            return schedule
+    return routines.load_manifest()
+
+
 def validate(parser: contract.ReadOnlyParser, args: Any, manifest: routines.Manifest) -> routines.Routine:
     ids = ", ".join(manifest.routine_ids) or "none"
     if args.routine_id is None:
@@ -1038,7 +1051,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return contract.EXIT_QUIET
     start = args.now or state.utc_now()
     try:
-        manifest = routines.load_manifest(MANIFEST_PATH)
+        manifest = load_for(args.routine_id)
     except routines.ManifestError as exc:
         return fail(args, release, start, args.routine_id, "manifest_invalid", str(exc))
     routine = validate(parser, args, manifest)

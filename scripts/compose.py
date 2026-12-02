@@ -51,7 +51,7 @@ DESCRIPTION = ("the one message of a schema-2 routine (Plan, check, Close, Weekl
 NETWORK_ACCESS = "none (reads this run's step artifacts and the desk's state files)"
 KINDS: Tuple[str, ...] = ("plan", "check", "close", "weekly")
 MANIFEST_PATH: Optional[str] = None
-"""The manifest compose reads; ``None`` is this checkout's ``routines/manifest.toml`` (the test seam)."""
+"""The manifest compose reads; ``None`` is this checkout's ``routines/manifest-v2.toml`` (the test seam)."""
 RUNS_SUBDIR = "routines"
 STEPS_SUBDIR = "steps"
 QUIET_LINE = "quiet"
@@ -73,9 +73,11 @@ OUTPUT: Dict[str, Any] = {
 def build_parser(version: str) -> contract.ReadOnlyParser:
     parser = contract.ReadOnlyParser(tool=TOOL, tool_version=version, description=DESCRIPTION)
     group = parser.add_mutually_exclusive_group()
-    for kind in KINDS:
-        group.add_argument("--" + kind, dest="kind", action="store_const", const=kind,
-                           help="the %s message" % kind)
+    # Literal flags, one call each: check_manifests reads them statically to verify the manifest's chains.
+    group.add_argument("--plan", dest="kind", action="store_const", const="plan", help="the plan message")
+    group.add_argument("--check", dest="kind", action="store_const", const="check", help="the check message")
+    group.add_argument("--close", dest="kind", action="store_const", const="close", help="the close message")
+    group.add_argument("--weekly", dest="kind", action="store_const", const="weekly", help="the weekly message")
     return parser
 
 
@@ -126,7 +128,7 @@ def last_run_before(records: Sequence[Mapping[str, Any]], ids: Sequence[str],
 
 
 def manifest() -> routines.Manifest:
-    return routines.load_manifest(MANIFEST_PATH)
+    return routines.load_manifest(MANIFEST_PATH if MANIFEST_PATH is not None else routines.manifest_v2_path())
 
 
 # ---------------------------------------------------------------------------------------------------------------

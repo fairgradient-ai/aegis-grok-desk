@@ -88,6 +88,9 @@ from typing import Any, Dict, FrozenSet, Iterable, List, Optional, Sequence, Set
 from . import alert_lint, contract, desk_config, heartbeat, market_clock, state, toml_compat, version
 
 MANIFEST_REL: str = "routines/manifest.toml"
+MANIFEST_V2_REL: str = "routines/manifest-v2.toml"
+"""The schema-2 schedule of the one Bot (2.0): it ships beside the schema-1 manifest until the v2 update retires the
+old routines (docs/UPDATING.md); ``routine.py`` and ``compose.py`` read a schema-2 id from it."""
 AUTOREVIEW_REL: str = "routines/autoreview.toml"
 SCHEMA_VERSION: int = 1
 SCHEMA_VERSION_2: int = 2
@@ -341,6 +344,12 @@ def manifest_path(root: Optional[str] = None) -> str:
     """``<root>/routines/manifest.toml``; the root defaults to this checkout."""
     base = version.repository_root() if root is None else root
     return os.path.join(base, *MANIFEST_REL.split("/"))
+
+
+def manifest_v2_path(root: Optional[str] = None) -> str:
+    """``<root>/routines/manifest-v2.toml``; the root defaults to this checkout."""
+    base = version.repository_root() if root is None else root
+    return os.path.join(base, *MANIFEST_V2_REL.split("/"))
 
 
 def autoreview_path(root: Optional[str] = None) -> str:
@@ -1035,6 +1044,7 @@ __all__ = [
     "FORBIDDEN_CHAIN_FLAGS",
     "LATE_AFTER_MIN",
     "MANIFEST_REL",
+    "MANIFEST_V2_REL",
     "MIN_GAP_MIN",
     "MISSED_AFTER_MIN",
     "Manifest",

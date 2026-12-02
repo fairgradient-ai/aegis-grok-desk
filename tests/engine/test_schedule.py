@@ -74,6 +74,19 @@ class ManifestSchema2(unittest.TestCase):
     def test_shipped_manifest_still_parses(self) -> None:
         self.assertEqual(1, routines.load_manifest().schema_version)
 
+    def test_shipped_v2_schedule_is_the_fixture(self) -> None:
+        """``routines/manifest-v2.toml`` (the one Bot's schedule) is the fixture under test, comments aside."""
+        shipped = routines.load_manifest(routines.manifest_v2_path())
+        self.assertEqual(load().routines, shipped.routines)
+        self.assertEqual(os.path.join(ROOT, "routines", "manifest-v2.toml"), routines.manifest_v2_path())
+
+    def test_routine_reads_each_id_from_its_manifest(self) -> None:
+        import routine
+        self.assertEqual(2, routine.load_for("plan").schema_version)
+        self.assertEqual(2, routine.load_for("weekly").schema_version)
+        self.assertEqual(1, routine.load_for("book-check").schema_version)
+        self.assertEqual(1, routine.load_for(None).schema_version)
+
 
 class StatusLine(unittest.TestCase):
     def line(self, when: str, deadline: bool = False, heartbeat: bool = False) -> str:
