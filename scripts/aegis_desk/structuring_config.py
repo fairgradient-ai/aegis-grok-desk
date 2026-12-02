@@ -47,6 +47,13 @@ Rules (every one an error that names the section and the key)
    :data:`EVENT_POLICIES`, ``enabled`` a boolean, and ``objective`` the one id :data:`OBJECTIVES` holds for the
    section (declared in the file so the objective is echoed with the file's sha).
 
+10. ``[recommend]`` (:data:`SECTION_RECOMMEND`) is the one optional section, and every key in it is optional with the
+    default of :class:`aegis_desk.recommend.Playbook`: ``enabled`` (boolean, default false), ``min_quote_grade`` (one
+    of A-E, default C), ``expiry_force_days`` (integer 0-5, default 1), ``no_roll_fallback`` (``hold`` or ``close``),
+    ``exit_signal_action`` (``close`` or ``decide``), ``max_ideas_per_day`` (integer 0-5, default 2) and ``watchlist``
+    (at most :data:`WATCHLIST_MAX` distinct upper-case symbols). A file without it parses exactly as before and keeps
+    its sha; ``recommend`` is then ``None`` and recommendations stay off.
+
 Fixed rule, not a key (:data:`UNKNOWN_EVENT_RULE`): an earnings or ex-dividend date that ``research/calendar.toml``
 lists as unknown, or does not list at all, counts as inside the window; it is never treated as none.
 
@@ -58,12 +65,14 @@ the text is decoded as ``utf-8-sig``), compared by the acknowledgement set again
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Dict, List, Optional, Tuple
 
 from . import toml_compat
+from .recommend import EXIT_ACTIONS, FALLBACKS, Playbook
 from .toml_compat import TomlError
 
 FILE_NAME: str = "structuring.toml"
@@ -102,6 +111,12 @@ SECTION_COLLAR: str = "collar"
 SECTIONS: Tuple[str, ...] = (SECTION_DISCLOSURE, SECTION_GENERAL, SECTION_COVERED_CALL, SECTION_ROLL,
                              SECTION_PROTECTIVE_PUT, SECTION_COLLAR)
 STRUCTURE_SECTIONS: Tuple[str, ...] = SECTIONS[2:]
+SECTION_RECOMMEND: str = "recommend"
+"""The optional ``[recommend]`` section (rule 10): the owner's playbook for trade recommendations."""
+RECOMMEND_KEYS: Tuple[str, ...] = ("enabled", "min_quote_grade", "expiry_force_days", "no_roll_fallback",
+                                   "exit_signal_action", "max_ideas_per_day", "watchlist")
+RECOMMEND_GRADES: Tuple[str, ...] = ("A", "B", "C", "D", "E")
+WATCHLIST_MAX: int = 3
 """The sections with ``enabled``, ``dte`` and an objective (the structures the tools rank)."""
 SECTION_KEYS: Dict[str, Tuple[str, ...]] = {
     SECTION_DISCLOSURE: ("acknowledged",),
@@ -405,6 +420,13 @@ class StructuringConfig:
     collar: CollarSection
     sha256: str
     path: str
+    recommend: Optional[Playbook] = None
+    """The ``[recommend]`` playbook, or ``None`` when the file has no such section (recommendations off)."""
+
+    @property
+    def playbook(self) -> Playbook:
+        """The playbook in force: the file's ``[recommend]``, else the defaults (``enabled = false``)."""
+        return self.recommend if self.recommend is not None else Playbook()
 
     def section(self, name: str) -> Any:
         """The section named ``name`` (one of :data:`SECTIONS`; ``KeyError`` otherwise)."""
@@ -728,7 +750,7 @@ class _Reader:
     def parse(self, document: Dict[str, Any], sha256: str) -> StructuringConfig:
         sections = ", ".join("[%s]" % name for name in SECTIONS)
         for key, value in document.items():
-            if key == "schema_version" or key in SECTIONS:
+            if key == "schema_version" or key in SECTIONS or key == SECTION_RECOMMEND:
                 continue
             if isinstance(value, dict):
                 raise self.fail("unknown section [%s] (expected only %s)" % (key, sections))
@@ -749,7 +771,43 @@ class _Reader:
             collar=self.collar(document),
             sha256=sha256,
             path=self.path,
+            recommend=self.recommend(document),
         )
+
+    def recommend(self, document: Dict[str, Any]) -> Optional[Playbook]:
+        where = SECTION_RECOMMEND
+        if where not in document:
+            return None
+        table = document[where]
+        if not isinstance(table, dict):
+            raise self.fail("section [%s] must be a table, not a %s value" % (where, type(table).__name__))
+        for key in table:
+            if key not in RECOMMEND_KEYS:
+                raise self.fail("unknown key '%s' in section [%s] (allowed: %s)" % (key, where, ", ".join(RECOMMEND_KEYS)))
+        default = Playbook()
+        values: Dict[str, Any] = {}
+        if "enabled" in table:
+            values["enabled"] = self.boolean(table, "enabled", where)
+        if "min_quote_grade" in table:
+            values["min_quote_grade"] = self.choice(table, "min_quote_grade", where, RECOMMEND_GRADES)
+        if "expiry_force_days" in table:
+            values["expiry_force_days"] = self.integer(table, "expiry_force_days", where, 0, 5)
+        if "no_roll_fallback" in table:
+            values["no_roll_fallback"] = self.choice(table, "no_roll_fallback", where, FALLBACKS)
+        if "exit_signal_action" in table:
+            values["exit_signal_action"] = self.choice(table, "exit_signal_action", where, EXIT_ACTIONS)
+        if "max_ideas_per_day" in table:
+            values["max_ideas_per_day"] = self.integer(table, "max_ideas_per_day", where, 0, 5)
+        if "watchlist" in table:
+            symbols = table["watchlist"]
+            if (not isinstance(symbols, list) or len(symbols) > WATCHLIST_MAX
+                    or not all(isinstance(item, str) and item.isalpha() and item.isupper() and len(item) <= 6
+                               for item in symbols)
+                    or len(set(symbols)) != len(symbols)):
+                raise self.fail("[%s] watchlist must be a list of at most %d distinct upper-case symbols (got %r)"
+                                % (where, WATCHLIST_MAX, symbols))
+            values["watchlist"] = tuple(symbols)
+        return dataclasses.replace(default, **values)
 
 
 def _parse_text(text: str, path: str, sha256: str) -> StructuringConfig:

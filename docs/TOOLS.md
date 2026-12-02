@@ -372,6 +372,43 @@ Payload (`--json` envelope key `payload`):
 - `start`: `"YYYY-MM-DD (today's ET date)"`
 - `verdict`: `"ok | unavailable"`
 
+## decisions
+
+- script: `scripts/decisions.py`
+- tool version: 1.0.0
+- mode: read-only
+- description: one decision per held group from your fired rules and the roll analysis (ROLL, CLOSE, LET ASSIGN, HOLD, DECIDE ...), deadlines first; rolls priced only where the table reads them; facts only until you switch recommendations on
+- network access: GET market data through quote_cache (the book's one quotes batch, then at most four chains a run)
+
+| Flag | Value | Help |
+| --- | --- | --- |
+| `-h`, `--help` | none | show this help message and exit |
+| `--json` | none | print one JSON envelope (schema_version 1) instead of prose |
+| `--schema` | none | describe the JSON output and the exit codes, then exit 0 without network or desk access |
+| `--timeout` | `SECONDS` | finite positive timeout for any single network request (default 10.0) |
+| `--desk-root` | `DIR` | desk directory (desk.toml, positions.csv, state/); default: the current directory. --offline runs and fixture runs must pass it explicitly |
+| `--offline` | none | never open a network connection; use only what --desk-root holds (requires --desk-root) |
+| `--now` | `ISO-8601-UTC` | override the current instant (for example 2026-11-03T19:50:00Z or ...+00:00); testing and replay |
+| `--run` | `plan \| check \| close` | the message this run feeds: plan (10:15), check (11:45, 14:15) or close (16:40) |
+| `--no-rolls` | none | price no roll: every roll is 'not priced' |
+| `--fixture-set` | `NAME` | recorded fixture set under <desk-root>/fixtures/alpaca/ (default regular; --offline only) |
+
+Payload (`--json` envelope key `payload`):
+
+- `as_of`: `"RFC 3339 (the book's instant)"`
+- `book_notes`: `[{"exit_signal": "boolean", "new": "boolean", "post": "boolean", "rule_id": "string"}]`
+- `budget`: `{"cached": ["trade id (served from today's day cache)"], "chains_left": "integer", "chains_used": "integer", "funded": ["trade id"], "skipped": ["trade id"]}`
+- `decisions`: `[{"act_by": "YYYY-MM-DD | null (the expiry of the leg at risk)", "action": "ROLL | CLOSE | LET_ASSIGN | LET_EXERCISE | HOLD | DECIDE | UNPRICED | ON_TRACK | CHECK_DATA | OPEN", "cause": "string", "forced": "boolean", "group_id": "string", "priced_utc": "ISO-8601 UTC | null (when the roll was priced; earlier today = the day cache)", "reason": "group_quarantined | quotes_unusable | rule_close | expiry_assign_ok | long_exercise_ok | expiry_quotes_unusable | expiry_spot_unknown | exit_signal_close | exit_signal_decide | expiry_roll | expiry_unpriced | expiry_close | expiry_hedge_roll | long_expiry_close | rule_roll | roll_unpriced | no_roll_close | no_roll_hold | rule_hold | on_track", "retryable": "boolean", "roll": "{candidate_id, net_text} | null (ROLL only, as roll_analysis emitted it)", "roll_reason": "string | null (the roll tool's own words for not_offered / not_allowed / not_priced)", "roll_status": "passed | none_passed | not_offered | not_allowed | not_priced", "rule_ids": ["rule id"], "structure": "string | null", "thin": "boolean | null", "trade_id": "string", "trading_days_left": "integer | null", "underlying": "string | null", "walk_away": "{net, words, moves_with} | null (from your criteria; ROLL only)", "worst_grade": "A-F | empty"}]`
+- `disclosure_acknowledged`: `"boolean (recommend-v1 in desk.toml)"`
+- `enabled`: `"boolean ([recommend] enabled)"`
+- `exit_code`: `"0 | 10 | 20"`
+- `message`: `"string (the text printed)"`
+- `mode`: `"recommend | facts_only (recommendations off: no action word in the text)"`
+- `playbook`: `{"enabled": "boolean", "exit_signal_action": "close | decide", "expiry_force_days": "integer", "max_ideas_per_day": "integer", "min_quote_grade": "A-E", "no_roll_fallback": "hold | close", "watchlist": ["symbol"]}`
+- `rulebook`: `{"sha256": "hex", "version": "X.Y.Z"}`
+- `run`: `"plan | check | close"`
+- `setup_line`: `"string | null (enabled without the acknowledgement)"`
+
 ## desk_doctor
 
 - script: `scripts/desk_doctor.py`

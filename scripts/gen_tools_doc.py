@@ -47,6 +47,7 @@ import book_check
 import calendar_check
 import csv_recon
 import decision_calendar
+import decisions
 import desk_doctor
 import desk_init
 import dividend_source
@@ -75,7 +76,7 @@ import vol_context
 import weekly_review
 
 TOOL_MODULES = (
-    ack, alert_lint, assignment_watch, beta_refresh, book, book_check, calendar_check, csv_recon, decision_calendar,
+    ack, alert_lint, assignment_watch, beta_refresh, book, book_check, calendar_check, csv_recon, decision_calendar, decisions,
     desk_doctor, desk_init, dividend_source, eod_summary, exit_check, exit_ticket, expiry_checklist, heartbeat, market_clock, opening_bell,
     positions_check, propose, quote_cache, quote_qc, roll_analysis, routine, routine_audit, rules_adopt, rules_diff,
     rules_replay, rules_sanity, scenario, signal_journal, trigger_levels, vol_context,
