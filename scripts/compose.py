@@ -42,7 +42,7 @@ import os  # noqa: E402
 import sys  # noqa: E402
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple  # noqa: E402
 
-from aegis_desk import cards, desk_paths, heartbeat, market_clock, routines, signals, state  # noqa: E402
+from aegis_desk import cards, desk_paths, heartbeat, market_clock, recs, routines, signals, state  # noqa: E402
 from aegis_desk.version import release_version  # noqa: E402
 
 TOOL = "compose"
@@ -149,9 +149,10 @@ def deadline_today(paths: desk_paths.DeskPaths, et_date: datetime.date, snapshot
 
 
 def open_cards(open_state: Mapping[str, Any]) -> List[Dict[str, Any]]:
-    """The cards still open, by number."""
+    """The cards still open, by number (a retryable unpriced line has a number but is not a card)."""
     cards_state = open_state.get("cards") or {}
-    out = [dict(entry, trade_id=trade_id) for trade_id, entry in cards_state.items() if entry.get("open")]
+    out = [dict(entry, trade_id=trade_id) for trade_id, entry in cards_state.items() if entry.get("open")
+           and entry.get("kind") != "unpriced"]
     return sorted(out, key=lambda entry: int(entry.get("number") or 0))
 
 
@@ -231,6 +232,48 @@ class Run:
         return earlier[-1] if earlier else routine.slots()[0]
 
 
+def lifecycle(run: Run, decisions: Mapping[str, Any], numbers: Mapping[str, int], new_state: Dict[str, Any],
+              identities: Mapping[str, str]) -> Tuple[set, bool]:
+    """Fill each numbered card's ``open.json`` entry (what ``rec.py`` reads) and apply the owner's replies
+    (``recs.resolved``): ``(hidden trade ids, whether a dismissed card came back)``."""
+    mode = str(decisions.get("mode") or "")
+    standing = recs.effective_replies(recs.read_journal(run.paths.journal_dir))
+    hidden = set()
+    reopened = False
+    for decision in decisions.get("decisions") or ():
+        trade_id = decision["trade_id"]
+        entry = new_state["cards"].get(trade_id)
+        if entry is None or trade_id not in numbers:
+            continue
+        legs = cards.close_legs(decision) if decision["action"] in ("CLOSE", "DECIDE") else []
+        entry.update(recs.card_entry(decision, mode, legs))
+        entry["title"] = cards.card_title(decision)
+        entry["label"] = cards.ACTION_LABELS.get(decision["action"], "") if mode == "recommend" else ""
+        entry["open"] = entry["kind"] is not None
+        if decision["action"] in cards.CARD_ACTIONS:
+            entry["lines"] = cards.render_card(cards.Text(), numbers[trade_id], decision, mode, run.et_date)
+        entry.pop("resolved", None)
+        reply = standing.get(int(entry["number"]))
+        if entry["open"] and recs.resolved(dict(entry, trade_id=trade_id), reply, identities[trade_id],
+                                           entry.get("net")):
+            entry["open"] = False
+            entry["resolved"] = reply["command"] if reply else None
+            hidden.add(trade_id)
+        elif reply and reply.get("command") in recs.DISMISSING and reply.get("identity") == identities[trade_id]:
+            reopened = True
+    return hidden, reopened
+
+
+def replies_today(run: Run) -> List[Tuple[int, str, bool]]:
+    """The replies standing today, for the Close: ``(number, words, undoable)``."""
+    out = []
+    for number, reply in sorted(recs.effective_replies(recs.read_journal(run.paths.journal_dir)).items()):
+        if recs.et_date_of(reply) == run.et_date:
+            out.append((number, recs.PAST.get(str(reply.get("command")), str(reply.get("command"))),
+                        reply.get("command") != "done"))
+    return out
+
+
 def compose_cards(run: Run) -> Tuple[str, List[str], bool, bool, List[routines.Slot]]:
     """Plan or check: ``(text, emitted, quiet, deadline_day, missed)``."""
     decisions = run.step("decisions-run-%s" % run.kind)
@@ -259,22 +302,19 @@ def compose_cards(run: Run) -> Tuple[str, List[str], bool, bool, List[routines.S
     identities = {d["trade_id"]: cards.identity_key(d) for d in decisions.get("decisions") or ()}
     numbers, new_state = cards.ensure_numbers(previous, cards.numbers_needed(decisions), identities)
     for trade_id, entry in new_state["cards"].items():
-        entry["open"] = trade_id in numbers and identities.get(trade_id, "").split("/")[0] in cards.CARD_ACTIONS
-    for decision in decisions.get("decisions") or ():
-        if decision["trade_id"] in new_state["cards"]:
-            entry = new_state["cards"][decision["trade_id"]]
-            entry["title"] = cards.card_title(decision)
-            entry["label"] = cards.ACTION_LABELS.get(decision["action"], "") if decisions.get("mode") == "recommend" \
-                else ""
-    text, emitted = cards.render(decisions, numbers, run=run.kind, et_now=run.et_now, status_line=status,
+        entry["open"] = False
+    hidden, reopened = lifecycle(run, decisions, numbers, new_state, identities)
+    shown = dict(decisions, decisions=[d for d in decisions.get("decisions") or () if d["trade_id"] not in hidden])
+    text, emitted = cards.render(shown, numbers, run=run.kind, et_now=run.et_now, status_line=status,
                                  desk_state=desk_state, check_slot=run.check_slot(), lead=lead)
     quiet = False
     if run.kind == "check":
         posted = run.day.get("posted") or {} if run.day.get("et_date") == run.et_date.isoformat() else {}
         changed = any(posted.get(trade_id) != identity for trade_id, identity in identities.items()
-                      if identity.split("/")[0] in cards.CARD_ACTIONS)
-        news = (changed or deadline or bool(missed) or expiry_facts is None
-                or any(d.get("forced") or d["action"] == "CHECK_DATA" for d in decisions.get("decisions") or ())
+                      if identity.split("/")[0] in cards.CARD_ACTIONS and trade_id not in hidden)
+        news = (changed or reopened or deadline or bool(missed) or expiry_facts is None
+                or any((d.get("forced") and d["trade_id"] not in hidden) or d["action"] == "CHECK_DATA"
+                       for d in decisions.get("decisions") or ())
                 or any(note.get("post") for note in decisions.get("book_notes") or ()))
         quiet = not news
     with state.locked(run.paths.lock_path):
@@ -304,7 +344,7 @@ def compose_close(run: Run) -> Tuple[str, List[str], bool, bool, List[routines.S
     today_missed = [slot.scheduled_et for slot in routines.missed_slots(run.schedule, run.records, midnight, run.now)]
     text, emitted = cards.render_close(
         et_now=run.et_now, book=None if snapshot is None else cards.book_facts(snapshot),
-        open_cards=open_cards(run.open_state), diff=diff, ran=ran_today(run.records, run.et_date, run.ids),
+        open_cards=open_cards(run.open_state), diff=diff, replies=replies_today(run), ran=ran_today(run.records, run.et_date, run.ids),
         missed=today_missed, status_line=status, lead=lead,
         desk_state="degraded" if snapshot is None else "late" if missed else "on")
     if diff is not None:

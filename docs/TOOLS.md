@@ -1049,6 +1049,44 @@ Payload (`--json` envelope key `payload`):
 - `symbols`: `[{"age_min_ask": "integer | null", "age_min_bid": "integer | null", "as_of": "ISO-8601 UTC | null", "ask": "decimal string | null", "bid": "decimal string | null", "grade": "A | B | C | D | E | F", "label": "as of HH:MM:SS ET | as of close HH:MM ET | as of prior close YYYY-MM-DD HH:MM ET | NYSE closed | no quote", "mark_liq_long": "decimal string (bid) | null", "mark_liq_short": "decimal string (ask) | null", "mark_mid": "decimal string | null", "reasons": ["string"], "served_from": "fetch | cache | null", "spread_pct": "decimal string (2 dp) | null", "status": "fresh | stale | one_side_stale | undated | closed_day | missing", "symbol": "string", "usable_for_rules": "boolean (grade A-D)"}]`
 - `warnings`: `["string"]`
 
+## rec
+
+- script: `scripts/rec.py`
+- tool version: 1.0.0
+- mode: read-only
+- description: the owner's replies to recommendation cards by card number: resolve a typed reply, show a card, record done (drafting the positions-file lines), let it happen, alert set, skip or undo, print the choices or retry command, and switch recommendations on or off
+- network access: none
+
+| Flag | Value | Help |
+| --- | --- | --- |
+| `-h`, `--help` | none | show this help message and exit |
+| `--json` | none | print one JSON envelope (schema_version 1) instead of prose |
+| `--schema` | none | describe the JSON output and the exit codes, then exit 0 without network or desk access |
+| `--timeout` | `SECONDS` | finite positive timeout for any single network request (default 10.0) |
+| `--desk-root` | `DIR` | desk directory (desk.toml, positions.csv, state/); default: the current directory. --offline runs and fixture runs must pass it explicitly |
+| `--offline` | none | never open a network connection; use only what --desk-root holds (requires --desk-root) |
+| `--now` | `ISO-8601-UTC` | override the current instant (for example 2026-11-03T19:50:00Z or ...+00:00); testing and replay |
+| `action` (positional) | `reply \| show \| done \| let-happen \| alert-set \| skip \| undo \| choices \| retry \| recommend` (optional) | reply \| show \| done \| let-happen \| alert-set \| skip \| undo \| choices \| retry \| recommend (required except with --schema) |
+| `target` (positional) | `NUMBER\|TEXT\|on\|off` (optional) | the card number; the owner's message (reply); on or off (recommend) |
+| `--fill` | `WORDS` | done: the fill, as typed after 41d |
+| `--reason` | `WORD` | skip: an optional word for the journal |
+| `--owner-tapped` | none | the owner tapped the Ask-first card (required by done, let-happen and recommend) |
+
+Payload (`--json` envelope key `payload`):
+
+- `action`: `"reply | show | done | let-happen | alert-set | skip | undo | choices | retry | recommend"`
+- `card`: `"(show) the open.json entry of the card"`
+- `command`: `"(reply) the rec.py command line the reply maps to | null"`
+- `draft`: `"(done) {rows: [row], text: the whole positions.csv after the change, words: [string]} | null"`
+- `lines`: `["string (the text output)"]`
+- `number`: `"integer | null (the card)"`
+- `path`: `"(recorded, switched) desk-root relative paths written"`
+- `question`: `"(ask) string"`
+- `record`: `"(recorded) the journal/recs.jsonl record"`
+- `result`: `"command | show | ask | refuse | recorded | printed | switched"`
+- `standing`: `"(show) the reply that stands on the card | null"`
+- `why`: `"(refuse) string"`
+
 ## roll_analysis
 
 - script: `scripts/roll_analysis.py`

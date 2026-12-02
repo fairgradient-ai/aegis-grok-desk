@@ -846,6 +846,17 @@ def open_card_line(t: Text, open_cards: Sequence[Mapping[str, Any]]) -> str:
     return fit(text, 200)
 
 
+def replies_line(t: Text, replies: Sequence[Tuple[int, str, bool]]) -> str:
+    """``Your replies today: #41 done · #42 skipped (undo 42u)``: ``replies`` holds (number, words, undoable)."""
+    parts = []
+    for number, words, undoable in replies:
+        text = "#%d %s" % (number, words)
+        if undoable:
+            text += " (undo %du)" % number
+        parts.append(text)
+    return fit("Your replies today: " + DOT.join(parts), 200)
+
+
 def ran_today_line(ran: Sequence[Tuple[str, str]], missed: Sequence[str]) -> str:
     """``Ran today: Plan 10:22 · 11:45 quiet · 14:15 quiet · none missed``. ``ran`` holds (label, words)."""
     parts = ["%s %s" % (label, words) for label, words in ran]
@@ -856,7 +867,7 @@ def ran_today_line(ran: Sequence[Tuple[str, str]], missed: Sequence[str]) -> str
 def render_close(*, et_now: datetime.datetime, book: Optional[Mapping[str, Any]],
                  open_cards: Sequence[Mapping[str, Any]], diff: Optional[AlertDiff], ran: Sequence[Tuple[str, str]],
                  missed: Sequence[str], status_line: str, lead: Optional[str] = None, desk_state: str = "on",
-                 notes: Sequence[str] = ()) -> Tuple[str, List[str]]:
+                 notes: Sequence[str] = (), replies: Sequence[Tuple[int, str, bool]] = ()) -> Tuple[str, List[str]]:
     """``(text, emitted)`` of the Close: header, P/L, still open, broker alerts, runs today, status line. ``book``
     None (the snapshot failed) prints the degraded P/L line; ``diff`` None prints the not-refreshed alert line."""
     t = Text()
@@ -877,6 +888,8 @@ def render_close(*, et_now: datetime.datetime, book: Optional[Mapping[str, Any]]
             text += DOT + "closed this year %s" % t.money(book["closed_ytd"], signed=True)
         lines.append(text)
     lines.append(open_card_line(t, open_cards))
+    if replies:
+        lines.append(replies_line(t, replies))
     if diff is None:
         lines.append("Broker alerts: not refreshed tonight (your standing ones still apply)")
     else:
