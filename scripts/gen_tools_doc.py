@@ -45,11 +45,13 @@ import beta_refresh
 import book
 import book_check
 import calendar_check
+import compose
 import csv_recon
 import decision_calendar
 import decisions
 import desk_doctor
 import desk_init
+import desk_status
 import dividend_source
 import eod_summary
 import exit_check
@@ -62,6 +64,7 @@ import positions_check
 import propose
 import quote_cache
 import quote_qc
+import rec
 import roll_analysis
 import routine
 import routine_audit
@@ -76,9 +79,9 @@ import vol_context
 import weekly_review
 
 TOOL_MODULES = (
-    ack, alert_lint, assignment_watch, beta_refresh, book, book_check, calendar_check, csv_recon, decision_calendar, decisions,
-    desk_doctor, desk_init, dividend_source, eod_summary, exit_check, exit_ticket, expiry_checklist, heartbeat, market_clock, opening_bell,
-    positions_check, propose, quote_cache, quote_qc, roll_analysis, routine, routine_audit, rules_adopt, rules_diff,
+    ack, alert_lint, assignment_watch, beta_refresh, book, book_check, calendar_check, compose, csv_recon,
+    decision_calendar, decisions, desk_doctor, desk_init, desk_status, dividend_source, eod_summary, exit_check, exit_ticket, expiry_checklist, heartbeat, market_clock, opening_bell,
+    positions_check, propose, quote_cache, quote_qc, rec, roll_analysis, routine, routine_audit, rules_adopt, rules_diff,
     rules_replay, rules_sanity, scenario, signal_journal, trigger_levels, vol_context,
     weekly_review,
 )

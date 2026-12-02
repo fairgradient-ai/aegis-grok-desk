@@ -9,9 +9,9 @@ This desk never places, modifies or cancels orders. An exit alert tells you whic
 
 ## Start
 
-Open your Aegis Desk Lead's chat and paste, with the release you want (this page's own release is v1.0.0):
+Open your Aegis Desk Lead's chat and paste, with the release you want (this page's own release is v2.0.0):
 
-> Update my Aegis desk to v1.0.0 following https://github.com/fairgradient-ai/aegis-grok-desk/blob/v1.0.0/docs/UPDATING.md. Keep the desk read-only and finish with the update receipt.
+> Update my Aegis desk to v2.0.0 following https://github.com/fairgradient-ai/aegis-grok-desk/blob/v2.0.0/docs/UPDATING.md. Keep the desk read-only and finish with the update receipt.
 
 The Lead does every step below in its own chat and asks you only to tap the cards and to paste any Auto-review text
 that changed. Do it outside the routine slots, after the 17:10 ET brief or on a weekend, so no check falls in the
@@ -34,7 +34,7 @@ owner says to go on.
 routine runs, so the Lead runs it only after your go-ahead in step 1 and your tap on its card:
 
 ```text
-git -C /workspace/aegis-grok-desk fetch --depth 1 origin tag v1.0.0 && git -C /workspace/aegis-grok-desk checkout --quiet --detach v1.0.0
+git -C /workspace/aegis-grok-desk fetch --depth 1 origin tag v2.0.0 && git -C /workspace/aegis-grok-desk checkout --quiet --detach v2.0.0
 ```
 
 - If git refuses because the checkout has local changes, stop: the checkout must stay exactly the release (runtime
@@ -43,7 +43,7 @@ git -C /workspace/aegis-grok-desk fetch --depth 1 origin tag v1.0.0 && git -C /w
 - If the tag does not exist, stop and tell the owner.
 - If git says the checkout is owned by another user, the fix is SETUP section 9.3 step 4.
 
-Then the doctor's check 1 must read `release v1.0.0 at <commit>, clean`:
+Then the doctor's check 1 must read `release v2.0.0 at <commit>, clean`:
 
 ```text
 python3 /workspace/aegis-grok-desk/scripts/desk_doctor.py --desk-root /workspace/aegis-desk
@@ -114,7 +114,7 @@ each section's objective and whether it changed.
 One message, opening with two plain lines, for example:
 
 ```text
-Your Aegis desk is on release v1.0.0: the checkout, the skills and the Auto-review rules match it.
+Your Aegis desk is on release v2.0.0: the checkout, the skills and the Auto-review rules match it.
 Nothing else is needed now; your positions, rules and settings are unchanged.
 ```
 
@@ -130,6 +130,55 @@ Update stayed read-only: no credential was added; no order was created or sent.
 
 The previous release is still a tag: the same two commands with its tag move the checkout back, and the skills and
 Auto-review texts of that release are restored the same way (steps 4 and 5). Your desk files need nothing.
+
+## Release 2.0.0, for a desk set up from release 1.0.0
+
+Release 2.0.0 replaces the eight Bots and fifteen routines with **one Bot and four routines**. The one Bot is your
+Aegis Desk Lead, so you keep its chat. The update does steps 1 to 5 above as usual, and then this migration in place of
+step 6. Nothing is removed until you confirm it with one tap.
+
+**What you get.** A Plan at 10:15 ET with numbered cards you answer with the card number and one letter (`41d` did
+it, `41s` skip, `41c` other choices), checks at 11:45 and 14:15 ET that post only news, a Close at 16:40 ET, and a
+Weekly on Saturday at 10:00 ET: 21 runs a week. Every message ends with the status line, which names the next message
+that is certain to come and when its absence means the desk stopped. Recommendations stay off until you say
+"recommend on" (`docs/RECOMMEND.md`).
+
+### M1. List what changes, on one card
+
+The Lead reads every Bot's routines and the Bots themselves, and shows one message: the four new routines it will
+create (from `routines/manifest-v2.toml`, each prompt `Run python3 /workspace/aegis-grok-desk/scripts/routine.py
+<id> --slot <HH:MM> and post its output verbatim.`), and everything it will delete:
+
+- every routine slot of the fifteen release-1 routines (`routines/manifest.toml`), on every Bot, by name and slot;
+- the seven other Bots: the Aegis Exit Sentinel, Aegis Position Control, the Aegis Structuring Desk, the Aegis Book &
+  Risk Analyst, the Aegis Events and Calendar Analyst, the Aegis Rules Steward and the Aegis Review Desk, and the
+  Aegis Options Floor group.
+
+**You:** tap once to confirm the whole list. A list you do not confirm changes nothing, and the desk keeps running on
+its release-1 routines (the checkout still runs them).
+
+### M2. Create the four routines, paused
+
+On the Desk Lead, the Lead creates `plan` (10:15), `check` (11:45 and 14:15), `close` (16:40) and `weekly` (Saturday
+10:00), America/New_York, each **paused**, and reads every prompt and slot back against `routines/manifest-v2.toml`.
+A readback that differs is fixed and read again; nothing goes on until all five slots match.
+
+### M3. Delete the old routines and Bots
+
+The Lead deletes every slot on the M1 list, then the seven Bots and the Floor group, and reads back that none is
+left. A Bot or routine it cannot delete is named with the manual step (in Grok: the Bot's menu, Delete), and the
+update reports it as pending.
+
+### M4. Start the new routines
+
+The Lead unpauses the four routines and reads them back as running, then runs `desk_status.py` and shows its block:
+the receipt names the next certain message ("Next certain: Plan · no message by Wed 11:00 ET means stopped").
+
+```text
+python3 /workspace/aegis-grok-desk/scripts/desk_status.py --desk-root /workspace/aegis-desk
+```
+
+Your desk files are not touched: positions, rules, criteria, the calendar and the journals keep their bytes.
 
 ## Release 1.0.0, for a desk set up from release 0.2.1
 

@@ -3,7 +3,7 @@ name: aegis-role-rules-steward
 description: The rulebook change control of the read-only Aegis options desk, reached by direct message. It runs the candidate-file interview, the rules_diff dry run, the replay of a candidate over the desk's end-of-day snapshots and the adoption lint, and it checks every trading day that the adopted rulebook still covers the positions held. Adoption still needs the owner's typed phrase and tap. It never chooses a rule or a threshold for the owner, never computes a number and never places, modifies or cancels orders.
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "2.0.0"
   author: FairGradient
   category: role
   generated_from: agents/rules-steward.md

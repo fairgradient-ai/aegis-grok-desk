@@ -226,11 +226,11 @@ PR_2D: Dict[str, Tuple[str, int, str, Dict[str, Any]]] = {
         "status": "ok", "tool": "routine_audit", "payload.mode": "budget", "payload.budget": {"lean": 66, "active": 86}}),
     "routine_audit --rules-text -> three Auto-review texts within 1000 characters": ("routine_audit.py", 0, harness.FIXTURE_DESK, {
         "status": "ok", "payload.mode": "rules_text", "payload.limit_chars": 1000,
-        "payload.lengths": {"allow": 648, "ask_first_writes": 487, "ask_first_owner_authority": 391},
+        "payload.lengths": {"allow": 913, "ask_first_writes": 487, "ask_first_owner_authority": 391},
         "payload.routine_ids": ["preopen", "book-check", "final-call", "eod", "eod-brief", "post-expiry",
                                           "opening-marks", "pre-event-stress", "weekend-stress", "calendar-build",
                                           "event-sheet", "journal-close", "rules-sanity",
-                                          "rulebook-memo", "weekly-review"]}),
+                                          "rulebook-memo", "weekly-review", "plan", "check", "close", "weekly"]}),
     J2D_PREOPEN: ("routine.py", 0, harness.FIXTURE_DESK, {
         "status": "ok", "tool": "routine", "payload.exit_code": 0, "payload.lint.ok": True, "payload.slot": "07:30",
         "payload.heartbeat": "state/heartbeat/preopen.json", "payload.steps.0.tool": "desk_doctor",
@@ -833,7 +833,7 @@ class CatalogueTest(unittest.TestCase):
                     source = handle.read()
                 if "def " + "build_parser(" in source and "def main(" in source:
                     tools.add(name)
-        self.assertEqual(36, len(tools))
+        self.assertEqual(39, len(tools))
         scripts = {argv[0] for journey in harness.JOURNEYS for argv, _exit in commands(journey)}
         self.assertEqual(set(), tools - scripts, "every desk tool runs in at least one journey")
         # check.sh steps 9 and 10 run the generators' --check on the tree under test; a journey without a desk root

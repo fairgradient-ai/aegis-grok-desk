@@ -22,7 +22,7 @@ This desk never places, modifies or cancels orders. An exit alert tells you whic
 ## Try it now
 
 ```bash
-git clone --depth 1 --branch v1.0.0 https://github.com/fairgradient-ai/aegis-grok-desk.git
+git clone --depth 1 --branch v2.0.0 https://github.com/fairgradient-ai/aegis-grok-desk.git
 cd aegis-grok-desk
 python3 scripts/opening_bell.py --demo
 ```
@@ -36,7 +36,7 @@ none of it is market data, and the command writes nothing.
 
 Open Grok Bot, create a new Bot (it becomes your Aegis Desk Lead), and paste:
 
-> Set up the Aegis options desk from https://github.com/fairgradient-ai/aegis-grok-desk/blob/v1.0.0/skills/aegis-desk-bootstrap-and-onboarding/SKILL.md. Follow that bootstrap skill and the runbook at https://github.com/fairgradient-ai/aegis-grok-desk/blob/v1.0.0/SETUP.md step by step, keep the desk read-only, and finish with the setup receipt.
+> Set up the Aegis options desk from https://github.com/fairgradient-ai/aegis-grok-desk/blob/v2.0.0/skills/aegis-desk-bootstrap-and-onboarding/SKILL.md. Follow that bootstrap skill and the runbook at https://github.com/fairgradient-ai/aegis-grok-desk/blob/v2.0.0/SETUP.md step by step, keep the desk read-only, and finish with the setup receipt.
 
 It builds the desk, shows you a demo on a sample portfolio, and asks you for one thing: a free Alpaca paper key (a
 key ID and its secret), added through the secure secret card, never pasted in chat. Alpaca's paper account is a
@@ -57,11 +57,46 @@ Then, when you want more, say these, starting with the first:
 
 Open your Aegis Desk Lead's chat and paste:
 
-> Update my Aegis desk to v1.0.0 following https://github.com/fairgradient-ai/aegis-grok-desk/blob/v1.0.0/docs/UPDATING.md. Keep the desk read-only and finish with the update receipt.
+> Update my Aegis desk to v2.0.0 following https://github.com/fairgradient-ai/aegis-grok-desk/blob/v2.0.0/docs/UPDATING.md. Keep the desk read-only and finish with the update receipt.
 
 It tells you what changes for you, moves the desk to the new release after your tap, refreshes each Bot's skills,
 shows you any Auto-review text to re-paste, and ends with an update receipt. Your positions, rules and settings stay
 as they are. [docs/UPDATING.md](docs/UPDATING.md) has every step, how to go back, and what changes in this release.
+
+## Release 2.0: one Bot, four messages a day
+
+Release 2.0 (being built on this branch) replaces the eight Bots and fifteen routines with one Bot, the Desk Lead,
+and four routines: a Plan at 10:15 ET, checks at 11:45 and 14:15 ET that post only news, a Close at 16:40 ET and a
+Weekly on Saturday. Each position gets one numbered card with what to do and why; you answer with the number and a
+letter. A synthetic Plan from the fixture desk (`tests/fixtures/cards/regular_plan.txt`):
+
+```text
+AEGIS PLAN · Tue Nov 3 · 10:22 ET · Desk on
+2 to decide · open P/L +$4,097.00 (+3.67 % of cost) · closed this year +$425.00
+Book: SPY is 26.32 % of the book; your CONC fired
+
+#41  WMT covered call · ROLL
+   Buy 2 WMT Nov 20 105C and sell 2 WMT Jan 15 115C as one order
+   Net 0.05 credit ($10.00) at 14:31 quotes · walk away below even (your credit-only rule)
+   Why: your DTE21 fired (13 trading days left) · Thin: 1 of 20 rolls passes, and only just
+   Do nothing: called at 105 on Nov 20 if WMT is at or above 105 (now 104.23) · max profit $1,984.00
+   Roll: called at 115 on Jan 15, 2027 if WMT is at or above 115 · max profit $3,994.00 · breakeven 95.03
+   41d did it · 41s skip · 41c choices
+
+#42  NVDA covered call · HOLD · set one alert
+   In your broker: alert at NVDA 150.01 or above (your short strike) · buy-back ask now 3.30
+   Why: your DTE21 fired (13 trading days left) · 20 rolls checked, none passes
+   42d alert set · 42s skip · 42c choices
+
+On track: SPY protective put
+Quiet checks 11:45, 14:15 · Next certain: Close · no message by Tue 17:30 ET means stopped
+You place every trade yourself.
+```
+
+The last line but one is the status line: the next message that is certain to come, and the time by which its absence
+means the desk stopped. Recommendations are off until you say "recommend on"
+([docs/RECOMMEND.md](docs/RECOMMEND.md)). Updating a release-1 desk removes the old Bots and routines only after you
+confirm the list with one tap ([docs/UPDATING.md](docs/UPDATING.md), "Release 2.0.0").
 
 ## Meet the desk
 
@@ -157,7 +192,7 @@ How each control is enforced, and what it does not cover, is in [SECURITY.md](SE
 | --- | --- |
 | Grok Bot | the [Start](#start) prompt above; [docs/aegis-grok-bot.md](docs/aegis-grok-bot.md) |
 | Claude Code | `/plugin marketplace add fairgradient-ai/aegis-grok-desk`, then `/plugin install aegis-desk@aegis-desk`; [docs/aegis-claude-code.md](docs/aegis-claude-code.md) |
-| Grok Build | `grok plugin install fairgradient-ai/aegis-grok-desk@v1.0.0 --trust`; [docs/aegis-grok-build.md](docs/aegis-grok-build.md) |
+| Grok Build | `grok plugin install fairgradient-ai/aegis-grok-desk@v2.0.0 --trust`; [docs/aegis-grok-build.md](docs/aegis-grok-build.md) |
 | Cursor | open the pinned clone and enable the plugin; [docs/aegis-cursor.md](docs/aegis-cursor.md) |
 | Codex | the marketplace entry; [docs/aegis-codex.md](docs/aegis-codex.md) |
 | Gemini CLI | the extension; [docs/aegis-gemini-cli.md](docs/aegis-gemini-cli.md) |

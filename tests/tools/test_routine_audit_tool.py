@@ -29,7 +29,7 @@ import routine_audit as tool  # the tool scripts/routine_audit.py
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FIXTURE_DESK = os.path.join(ROOT, "tests", "fixtures", "desk")
-LEAN_RUNS, ACTIVE_RUNS, ALLOW_CHARS = 66, 86, 648
+LEAN_RUNS, ACTIVE_RUNS, ALLOW_CHARS = 66, 86, 913
 """The real manifest's budget: Stage 1's 41 and 61 plus the later stages' routines (roadmap 2.10: 11 more)."""
 TOO_LONG_AUTOREVIEW = os.path.join(ROOT, "tests", "fixtures", "gates", "bad", "autoreview_too_long", "routines",
                                    "autoreview.toml")
@@ -127,14 +127,14 @@ class BudgetTest(ToolTest):
         with tempfile.TemporaryDirectory(prefix="aegis-routine-audit-") as tmp:
             path = os.path.join(tmp, "manifest.toml")
             with open(path, "w", encoding="utf-8") as handle:
-                handle.write("schema_version = 2\n")
+                handle.write("schema_version = 3\n")
             with mock.patch.object(tool, "manifest_file", return_value=path):
                 code, document = self.run_json("--budget")
                 text_code, out = self.run_text("--budget")
         self.assertEqual(1, code)
         self.assertEqual("error", document["status"])
         self.assertEqual("manifest_invalid", document["error"]["code"])
-        self.assertIn("schema_version must be 1 (found 2)", document["error"]["message"])
+        self.assertIn("schema_version must be one of 1, 2 (found 3)", document["error"]["message"])
         self.assertEqual(1, text_code)
         self.assertTrue(out.startswith("error: "), out)
 
@@ -150,9 +150,9 @@ class RulesTextTest(ToolTest):
         self.assertEqual({"allow": ALLOW_CHARS, "ask_first_writes": 487, "ask_first_owner_authority": 391},
                          payload["lengths"])
         self.assertEqual(1000, payload["limit_chars"])
-        self.assertEqual(list(routines.load_manifest().routine_ids), payload["routine_ids"])
+        self.assertEqual(list(routines.allow_ids(routines.load_manifest())), payload["routine_ids"])
         self.assertEqual("routines/autoreview.toml", payload["autoreview"]["path"])
-        self.assertEqual("eaa3e05bf0afb15d9343e7b240b9f3b964c501b1b80799e28dc4b75768706cc5",
+        self.assertEqual("c55e6d03bf9b5c870f622669d5ab415a8a243674003a6b830f59433204535051",
                          payload["autoreview"]["sha256"])
 
     def test_rules_text_prints_each_rule_on_its_own_line(self) -> None:
@@ -164,15 +164,15 @@ class RulesTextTest(ToolTest):
             self.assertIn(texts[key], lines)
             self.assertIn("%d. %s (%d of 1000 characters)" % (number, key, len(texts[key])), lines)
         self.assertTrue(lines[0].startswith("Auto-review rules (routines/autoreview.toml, rendered for %d routines)"
-                                            % len(routines.load_manifest().routines)))
+                                            % len(routines.allow_ids(routines.load_manifest()))))
 
     def test_too_long_rules_are_exit_1(self) -> None:
         with mock.patch.object(tool, "autoreview_file", return_value=TOO_LONG_AUTOREVIEW):
             code, document = self.run_json("--rules-text")
         self.assertEqual(1, code)
         self.assertEqual("rules_invalid", document["error"]["code"])
-        # the fixture's allow text is 619 characters longer than the real one, whatever the routine ids
-        self.assertIn("[allow_routines] renders to %d characters (limit 1000)" % (ALLOW_CHARS + 619),
+        # the fixture's allow text is 382 characters longer than the real one, whatever the routine ids
+        self.assertIn("[allow_routines] renders to %d characters (limit 1000)" % (ALLOW_CHARS + 382),
                       document["error"]["message"])
 
     def test_invalid_autoreview_is_exit_1(self) -> None:

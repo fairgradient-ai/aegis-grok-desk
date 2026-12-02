@@ -325,8 +325,9 @@ for rel in markdown:
 FORWARD_REFERENCE_RE = re.compile(r"\blands with\b|\bnot yet\b")
 mention_sources = [p for p in markdown if p.startswith(("agents/", "skills/", "rules/", "docs/"))
                    or p in ("SETUP.md", "README.md", "CONTRIBUTING.md", "AGENTS.md", "GEMINI.md", "CLAUDE.md")]
-if os.path.isfile("routines/manifest.toml"):
-    mention_sources.append("routines/manifest.toml")
+for manifest_rel in ("routines/manifest.toml", "routines/manifest-v2.toml"):
+    if os.path.isfile(manifest_rel):
+        mention_sources.append(manifest_rel)
 for rel in mention_sources:
     lines = read(rel).splitlines()
     if rel.endswith(".toml"):

@@ -143,6 +143,32 @@ class RegularDay(Desk):
         self.assertEqual([note["rule_id"] for note in payload["book_notes"]], ["CONC"])
         self.assertEqual(payload["rulebook"]["version"], "1.0.0")
 
+    def test_card_and_book_facts(self) -> None:
+        payload = self.run_tool()
+        self.assertEqual({"open_pl": "4097.00", "open_pct": "+3.67", "closed_ytd": "425.00",
+                          "largest": {"symbol": "SPY", "pct": "26.32"}}, payload["book"])
+        wmt = self.by_trade(payload)[WMT]["card"]
+        self.assertEqual({"passed": 1, "total": 20}, wmt["roll_counts"])
+        self.assertEqual(("WMT261120C00105000", "-2", "WMT270115C00115000", "-2"),
+                         (wmt["roll"]["held"]["occ"], wmt["roll"]["held"]["open_quantity"],
+                          wmt["roll"]["new"]["occ"], wmt["roll"]["new"]["open_quantity"]))
+        self.assertEqual(("10.00", "14:31"), (wmt["roll"]["net_total"], wmt["roll"]["quotes_et"]))
+        self.assertEqual({"max_profit": "3994.00", "breakeven": "95.03"}, wmt["roll"]["after"])
+        self.assertEqual({"max_profit": "1984.00", "breakeven": "95.08"}, wmt["roll"]["before"])
+        nvda = self.by_trade(payload)[NVDA]["card"]
+        self.assertEqual({"symbol": "NVDA", "level": "150.01", "direction": "or above", "words": "your short strike",
+                          "ask": "3.3"}, nvda["alert"])
+        self.assertIsNone(nvda["roll"])
+        self.assertIsNone(self.by_trade(payload)[SPY]["card"]["roll_counts"])
+
+    def test_card_fixtures_are_current(self) -> None:
+        """tests/fixtures/cards/regular_plan.json is this run's payload: regenerate it when the facts change."""
+        payload = self.run_tool()
+        with open(os.path.join(ROOT, "tests", "fixtures", "cards", "regular_plan.json"), encoding="utf-8") as handle:
+            fixture = json.load(handle)
+        for key in ("decisions", "book", "book_notes", "mode", "setup_line"):
+            self.assertEqual(fixture[key], payload[key], key)
+
     def test_day_cache_serves_the_second_run(self) -> None:
         self.run_tool()
         self.assertTrue(os.path.isfile(tool.priced_path(self.paths)))

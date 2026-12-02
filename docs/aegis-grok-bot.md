@@ -9,7 +9,7 @@ This desk never places, modifies or cancels orders. An exit alert tells you whic
 ## Start
 
 Create a new Bot and paste the Start prompt from the [README](../README.md#start). It points at the bootstrap skill
-and at [SETUP.md](../SETUP.md), both pinned to the tag `v1.0.0`. SETUP.md is the full runbook. This page explains
+and at [SETUP.md](../SETUP.md), both pinned to the tag `v2.0.0`. SETUP.md is the full runbook. This page explains
 what protects you on Grok Bot and how you can check it.
 
 ### The first run
@@ -46,7 +46,7 @@ template contract and why the paste prompt comes first.
 
 | Path | What it is |
 | --- | --- |
-| `/workspace/aegis-grok-desk` | the release checkout, a clone of the tag `v1.0.0`; nothing in it is edited |
+| `/workspace/aegis-grok-desk` | the release checkout, a clone of the tag `v2.0.0`; nothing in it is edited |
 | `/workspace/aegis-desk` | the desk root: `desk.toml`, `positions.csv`, your adopted rules and every file the tools write |
 | `/workspace/.aegis-secrets/alpaca.key` | the key file (the key ID on line 1, the secret on line 2), only if you choose it instead of the secret card (mode 0600) |
 
@@ -99,7 +99,7 @@ Grok Bot runs no plugin hooks, so the broker-write gate in `hooks/` does not run
    On this release, the three texts are:
 
    ```text
-   Allow automatically: the command python3 /workspace/aegis-grok-desk/scripts/routine.py followed by exactly one routine id from this list and, optionally, --slot and a time HH:MM, with nothing else on the command line (no pipe, redirection, semicolon or second command): preopen, book-check, final-call, eod, eod-brief, post-expiry, opening-marks, pre-event-stress, weekend-stress, calendar-build, event-sheet, journal-close, rules-sanity, rulebook-memo, weekly-review. These runs read delayed market data through the desk's GET-only Alpaca paper client and write files only under /workspace/aegis-desk; they cannot place, modify or cancel an order.
+   Allow automatically: the command python3 /workspace/aegis-grok-desk/scripts/routine.py followed by exactly one routine id from this list and, optionally, --slot and a time HH:MM, with nothing else on the command line (no pipe, redirection, semicolon or second command): preopen, book-check, final-call, eod, eod-brief, post-expiry, opening-marks, pre-event-stress, weekend-stress, calendar-build, event-sheet, journal-close, rules-sanity, rulebook-memo, weekly-review, plan, check, close, weekly. These runs read delayed market data through the desk's GET-only Alpaca paper client and write files only under /workspace/aegis-desk; they cannot place, modify or cancel an order. Also allow python3 /workspace/aegis-grok-desk/scripts/rec.py reply, show, alert-set, skip, undo, choices or retry, with a card number or the owner's quoted reply and --desk-root /workspace/aegis-desk: it writes only the replies journal.
    Ask first: placing, modifying or cancelling an order; moving funds; any POST, PUT, PATCH or DELETE request to a brokerage, and any request to a brokerage's order, position or account endpoints, including any request to api.alpaca.markets, and any request to paper-api.alpaca.markets other than /v2/clock, /v2/calendar and /v2/options/contracts; using a connected app or MCP tool that can place or change orders; signing in to a brokerage; browsing outside the desk's sourcing allow-list.
    Ask first: any command that carries --owner-tapped or --allow-rth, including ack.py snooze, ack.py acted and ack.py config; rules_adopt.py; desk_init.py; exit_ticket.py, roll_analysis.py and propose.py; writing or replacing /workspace/aegis-desk/positions.csv. These record the owner's own decisions or answer the owner's own request: run them only after the owner taps approve on this card.
    ```
@@ -129,16 +129,16 @@ Run python3 /workspace/aegis-grok-desk/scripts/routine.py book-check --slot 10:0
   current directory. A desk root inside the checkout, or the checkout itself, is a usage error (exit 2), because the
   run's files would make the checkout dirty.
 - It runs no step unless the checkout is the clean release: a git work tree whose HEAD is the commit of the tag
-  `v1.0.0` and whose `git status` lists nothing. Otherwise it prints one INCIDENT line, writes an incident file and
+  `v2.0.0` and whose `git status` lists nothing. Otherwise it prints one INCIDENT line, writes an incident file and
   exits 20. From a development checkout, on a copy of the fixture desk at 2026-11-03 19:50 UTC (synthetic):
 
   ```text
-  INCIDENT | book-check | the desk checkout is not the pinned release v1.0.0: development checkout (no tag); no step ran | details in incidents/20261103T195000.000000Z-dirty-checkout.md
+  INCIDENT | book-check | the desk checkout is not the pinned release v2.0.0: development checkout (no tag); no step ran | details in incidents/20261103T195000.000000Z-dirty-checkout.md
   deterministic rules you adopted · posted by an AI assistant · not personalized investment advice · data delayed 15 min, as of 19:50 UTC
   ```
 
-- The pin check gives one reason. On the release it is `release v1.0.0 at <commit>, clean`. Otherwise it is one of
-  `development checkout (no tag)`, `HEAD <commit> is not the commit of v1.0.0 (<commit>)`,
+- The pin check gives one reason. On the release it is `release v2.0.0 at <commit>, clean`. Otherwise it is one of
+  `development checkout (no tag)`, `HEAD <commit> is not the commit of v2.0.0 (<commit>)`,
   `the checkout has <n> uncommitted or untracked path(s)`,
   `git status failed (exit <n>); the checkout cannot be verified`, `not a git checkout`, `git is unavailable` or
   `git refuses this checkout: it is owned by another user (see SETUP)`. For the last one, SETUP gives the one command

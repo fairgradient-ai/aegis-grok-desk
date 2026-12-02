@@ -23,13 +23,13 @@ marked synthetic comes from a copy of the fixture desk (`tests/fixtures/desk`, `
 ## 1. Get the pinned release onto the desk computer
 
 ```text
-git clone --depth 1 --branch v1.0.0 https://github.com/fairgradient-ai/aegis-grok-desk.git /workspace/aegis-grok-desk
+git clone --depth 1 --branch v2.0.0 https://github.com/fairgradient-ai/aegis-grok-desk.git /workspace/aegis-grok-desk
 mkdir -p /workspace/aegis-desk
 python3 /workspace/aegis-grok-desk/scripts/desk_doctor.py --desk-root /workspace/aegis-desk
 ```
 
 If the tag does not exist, stop and tell the owner. An existing checkout stays as it is (no overwrite, reset or
-switch). Check 1 passes on the clean release: `release v1.0.0 at <commit>, clean`. Until section 9.1 writes
+switch). Check 1 passes on the clean release: `release v2.0.0 at <commit>, clean`. Until section 9.1 writes
 `desk.toml`, checks 4, 5, 10 and 11 warn and check 8 fails, as expected. If check 1 says `git refuses this checkout:
 it is owned by another user (see SETUP)`, record it as pending: its fix is one owner-approved command (section 9.3
 step 4), and nothing in the first run needs it (no `routine.py` runs before section 9.3).
@@ -60,7 +60,13 @@ python3 scripts/trigger_levels.py --offline --desk-root /workspace/aegis-demo --
 with a CONFIG CHANGED line that names an owner-authority command, and `routine.py` also needs the pin check of
 section 1. Post each output verbatim, labelled "synthetic demo on a sample book: not market data, not your positions".
 
-## 4. Create the Bots
+## 4. Create the Bot
+
+From release 2.0 the desk is **one Bot, the Aegis Desk Lead**. If you were created for this desk, you are the Desk
+Lead; otherwise create it with the Name and Job of the first row below. The other seven agent files are not Bots any
+more: their knowledge reaches the Lead as their role skills (section 5), and the Lead runs their tools itself. A
+release-1 desk that still has those Bots removes them with the update ([docs/UPDATING.md](docs/UPDATING.md),
+"Release 2.0.0"). The table names every seat's agent file for reference:
 
 | File | Name | Job |
 | --- | --- | --- |
@@ -73,16 +79,15 @@ section 1. Post each output verbatim, labelled "synthetic demo on a sample book:
 | `agents/rules-steward.md` | Aegis Rules Steward | Rulebook change control of the options desk (direct message only) |
 | `agents/review-desk.md` | Aegis Review Desk | The weekly review of the options desk (direct message only) |
 
-If you were created for this desk, you are the Desk Lead; otherwise create one. Create the others and read back each
-native Name and Job. A Bot's standing instructions are its role skill, enabled for it only. The Desk Lead is the
-owner's one front door; the others keep their routines and post in their own chats and the Floor. Until
-`desk.toml` exists, each of them introduces itself in one line and waits: no tool against the empty desk, no
-announced schedule, no routine. The Structuring Desk answers only when asked and owns no routine. Asked for a
-seat this table does not list, a Bot says it is not in this release.
+Read back the Lead's native Name and Job. Its standing instructions are its role skill `aegis-role-desk-lead`; the
+other seven role skills are enabled for it too, as reference playbooks for the seats it now covers. Until `desk.toml`
+exists, the Lead introduces itself in one line and waits: no tool against the empty desk, no announced schedule, no
+routine. Asked for a seat this table does not list, it says it is not in this release.
 
 ## 5. Install the skills
 
-Install the 21 desk skills; each Bot enables the ones its agent file lists under `skills:`. Every Bot:
+Install the 21 desk skills; the Lead enables the ones `agents/desk-lead.md` lists under `skills:`. The lists below
+say which seat each skill came from in release 1. Every seat:
 `aegis-desk-charter`, `aegis-compliance-voice-and-number-discipline`, `aegis-routines-and-quiet-rules`,
 `aegis-market-data-budget-and-quality`, `aegis-desk-incident-playbooks`. The others: `aegis-desk-bootstrap-and-onboarding`
 (Lead), `aegis-rules-dsl-and-change-control` (Lead, Sentinel), `aegis-exit-watch-and-signal-protocol`,
@@ -104,11 +109,10 @@ front door, the Lead also enables `aegis-positions-csv-book-of-record`, `aegis-t
 Role skills (generated from the agents' System prompts by `scripts/gen_role_skills.py`): `aegis-role-book-risk-analyst`, `aegis-role-desk-lead`, `aegis-role-events-calendar-analyst`, `aegis-role-exit-sentinel`, `aegis-role-position-control`, `aegis-role-review-desk`, `aegis-role-rules-steward`, `aegis-role-structuring-desk`
 <!-- role-skills:end -->
 
-## 6. Create the Aegis Options Floor
+## 6. No group chat
 
-Create one private group, "Aegis Options Floor", with exactly the Floor Bots of section 4 (the six whose agent files
-say `seat: floor`; the direct-message seats stay out of it), and read back its members. Nothing is
-shared publicly. Routine output goes to each Bot's own chat ([docs/MONITORING.md](docs/MONITORING.md)).
+Release 2.0 has no group: every message, routine output included, is in the Lead's own chat. Do not create the
+"Aegis Options Floor" group of release 1 ([docs/MONITORING.md](docs/MONITORING.md)).
 
 ## 7. Connect market data
 
@@ -150,13 +154,13 @@ Record the key source (the card with `APCA_API_KEY_ID` and `APCA_API_SECRET_KEY`
 One message, opening with three plain lines, for example:
 
 ```text
-Your Aegis desk is built: eight Bots, six of them on the Aegis Options Floor, and the desk skills, release v1.0.0.
+Your Aegis desk is built: one Bot, the Aegis Desk Lead, with the desk skills, release v2.0.0.
 Live market data works: SPY was quoted from Alpaca's paper market data, labelled 15-minute delayed.
 Nothing else is needed now. Talk to me here for everything; when you want the desk to watch your positions, say "add my positions".
 ```
 
-Then the evidence: the pin check line, the `check.sh` result, the demo commands (synthetic), the Bots by Name and Job,
-each skill's status, the Floor's members, the live Opening Bell (or the pending step), the key source, the doctor's
+Then the evidence: the pin check line, the `check.sh` result, the demo commands (synthetic), the Bot's Name and Job,
+each skill's status, the live Opening Bell (or the pending step), the key source, the doctor's
 verdict line, and anything pending with its manual step. Then three notes:
 
 - Until "add my positions", no Auto-review rule is in place. The paper key cannot reach a live account; it could
@@ -261,33 +265,31 @@ if missing.
 
 1. **Routines.** Create one paused test routine whose prompt is only "Reply with the single word quiet.", read it
    back, delete it, and read back that it is gone. With no routines the desk cannot monitor: say so and stop.
-2. **You: Notifications and Timezone.** In each routine-owning Bot's own settings (every Bot but the Structuring
-   Desk; the exact path is not confirmed: open the Bot, then its settings), turn Notifications on and set Timezone
-   to America/New_York, then say "done".
+2. **You: Notifications and Timezone.** In the Lead's own settings (the exact path is not confirmed: open the Bot,
+   then its settings), turn Notifications on and set Timezone to America/New_York, then say "done".
 3. **You: the Allow rule.** In **Settings, General, Auto-review**, rule 1 of `--rules-text` as an "Allow
    automatically" rule, exactly as printed:
 
 ```text
-Allow automatically: the command python3 /workspace/aegis-grok-desk/scripts/routine.py followed by exactly one routine id from this list and, optionally, --slot and a time HH:MM, with nothing else on the command line (no pipe, redirection, semicolon or second command): preopen, book-check, final-call, eod, eod-brief, post-expiry, opening-marks, pre-event-stress, weekend-stress, calendar-build, event-sheet, journal-close, rules-sanity, rulebook-memo, weekly-review. These runs read delayed market data through the desk's GET-only Alpaca paper client and write files only under /workspace/aegis-desk; they cannot place, modify or cancel an order.
+Allow automatically: the command python3 /workspace/aegis-grok-desk/scripts/routine.py followed by exactly one routine id from this list and, optionally, --slot and a time HH:MM, with nothing else on the command line (no pipe, redirection, semicolon or second command): preopen, book-check, final-call, eod, eod-brief, post-expiry, opening-marks, pre-event-stress, weekend-stress, calendar-build, event-sheet, journal-close, rules-sanity, rulebook-memo, weekly-review, plan, check, close, weekly. These runs read delayed market data through the desk's GET-only Alpaca paper client and write files only under /workspace/aegis-desk; they cannot place, modify or cancel an order. Also allow python3 /workspace/aegis-grok-desk/scripts/rec.py reply, show, alert-set, skip, undo, choices or retry, with a card number or the owner's quoted reply and --desk-root /workspace/aegis-desk: it writes only the replies journal.
 ```
 
 4. **You, only if git refuses the checkout** (`git refuses this checkout: it is owned by another user (see SETUP)`):
    approve exactly `git config --global --add safe.directory /workspace/aegis-grok-desk`, run as the account that runs
    the routines, so it lands in that account's own `~/.gitconfig` (the pin check drops `GIT_*` variables, so
    `GIT_CONFIG_GLOBAL` is ignored). Rerun the doctor; check 1 then passes. No desk code writes git configuration.
-5. **Routines, created paused.** Each owning Bot creates its own from `routines/manifest.toml`, one per slot, each
-   prompt the manifest's template with the slot filled in, and reads each back. Lean, Mon-Fri: Desk Lead `preopen`
-   07:30, `eod-brief` 17:10; Exit Sentinel `book-check` 10:05, 12:05, 14:05, 15:35, `eod` 16:35, `journal-close` 17:30; Position Control
-   `final-call` 15:20, plus `post-expiry` 09:30 Saturday; Book & Risk Analyst `opening-marks` 10:20,
-   `pre-event-stress` 14:50, plus `weekend-stress` 10:00 Saturday; Events and Calendar Analyst `calendar-build`
-   07:40 and `event-sheet` 07:50, Mondays; Rules Steward `rules-sanity` 16:45, plus `rulebook-memo` 17:20
-   Friday; Review Desk `weekly-review` 11:00 Saturday. `routine_audit.py --budget`: `lean: 66 runs per week ...`.
-6. **One Test run** of the Lead's `preopen` proves routines see the key and the desk files; report any Ask-first
-   card. Read back with `heartbeat.py --list` and `routine_audit.py` (with `--desk-root`).
-7. **Unpause.** Each Bot unpauses its lean routines and reads them back; then the full doctor.
+5. **Routines, created paused.** The Lead creates its four from `routines/manifest-v2.toml`, one per slot, each
+   prompt the manifest's template with the slot filled in, and reads each back: `plan` 10:15 and `close` 16:40,
+   Mon-Fri; `check` 11:45 and 14:15, Mon-Fri; `weekly` 10:00 Saturday. 21 runs a week. The fifteen routines of
+   `routines/manifest.toml` belong to release-1 desks only: never create them on a new desk.
+6. **One Test run** of `plan` proves routines see the key and the desk files; report any Ask-first card. Read back
+   with `heartbeat.py --list` and `desk_status.py` (with `--desk-root`).
+7. **Unpause.** The Lead unpauses its four routines and reads them back; then the full doctor.
 
-The receipt adds the dead-man rule: no Morning Desk Sheet by 08:00 ET, or no pre-close line by 16:15 ET, on a trading
-day means the desk is not running; rely on the broker's own alerts. More: [docs/MONITORING.md](docs/MONITORING.md).
+The receipt adds the dead-man rule: every message ends with the status line, which names the next message that is
+certain to come and the time by which its absence means the desk stopped ("Next certain: Close · no message by Tue
+17:30 ET means stopped"); then rely on the broker's own alerts. Recommendations stay off until the owner says
+"recommend on" ([docs/RECOMMEND.md](docs/RECOMMEND.md)). More: [docs/MONITORING.md](docs/MONITORING.md).
 
 ### 9.4 "set up the structuring desk"
 

@@ -30,12 +30,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 MANIFEST = os.path.join(ROOT, "routines", "manifest.toml")
 AUTOREVIEW = os.path.join(ROOT, "routines", "autoreview.toml")
 MANIFEST_SHA256 = "883fae2046f0fab2e8a063424c3e203594240f00253a721e61f543ef92d9c3e0"
-AUTOREVIEW_SHA256 = "eaa3e05bf0afb15d9343e7b240b9f3b964c501b1b80799e28dc4b75768706cc5"
+AUTOREVIEW_SHA256 = "c55e6d03bf9b5c870f622669d5ab415a8a243674003a6b830f59433204535051"
 STAGE1_IDS = ["preopen", "book-check", "final-call", "eod", "eod-brief", "post-expiry"]
 ROUTINE_IDS = STAGE1_IDS + ["opening-marks", "pre-event-stress", "weekend-stress", "calendar-build", "event-sheet",
                             "journal-close", "rules-sanity", "rulebook-memo",
                             "weekly-review"]
-LEAN_RUNS, ACTIVE_RUNS, ALLOW_CHARS = 66, 86, 648
+LEAN_RUNS, ACTIVE_RUNS, ALLOW_CHARS = 66, 86, 913  # 15 release-1 ids, the 4 of manifest-v2.toml, rec.py
 """Every routine of the manifest, in order: Stage 1's six, then the later stages' as each seat lands."""
 OWNERS = {"preopen": "desk-lead", "book-check": "exit-sentinel", "final-call": "position-control", "eod": "exit-sentinel",
           "eod-brief": "desk-lead", "post-expiry": "position-control", "opening-marks": "book-risk-analyst",
@@ -86,10 +86,11 @@ def order_shaped(text: str) -> List[str]:
 class ConstantsTest(unittest.TestCase):
     def test_step_tools_are_the_eight_chain_tools(self) -> None:
         # O4: no ack and no routine_audit in any chain; roadmap 2.10 adds beta_refresh and scenario.
-        self.assertEqual(("assignment_watch", "beta_refresh", "book", "book_check", "calendar_check", "csv_recon",
-                          "decision_calendar", "desk_doctor", "dividend_source", "eod_summary", "expiry_checklist",
-                          "rules_sanity", "scenario", "signal_journal", "trigger_levels",
-                          "weekly_review"), routines.STEP_TOOLS)
+        # Aegis Desk 2.1 step 4 adds decisions and compose (the schema-2 chains' last two steps).
+        self.assertEqual(("assignment_watch", "beta_refresh", "book", "book_check", "calendar_check", "compose",
+                          "csv_recon", "decision_calendar", "decisions", "desk_doctor", "dividend_source",
+                          "eod_summary", "expiry_checklist", "rules_sanity", "scenario", "signal_journal",
+                          "trigger_levels", "weekly_review"), routines.STEP_TOOLS)
         self.assertNotIn("ack", routines.STEP_TOOLS)
         self.assertNotIn("routine_audit", routines.STEP_TOOLS)
         for name in STRUCTURING_TOOLS:
@@ -101,8 +102,9 @@ class ConstantsTest(unittest.TestCase):
         for name in STRUCTURING_TOOLS:
             self.assertEqual(STRUCTURING_REFUSAL, routines.REFUSED_STEP_TOOLS[name])
         self.assertEqual([], order_shaped(STRUCTURING_REFUSAL))
-        self.assertEqual(frozenset({"book_check", "book", "csv_recon", "expiry_checklist", "assignment_watch",
-                                    "trigger_levels", "beta_refresh", "scenario", "dividend_source"}),
+        self.assertEqual(frozenset({"book_check", "book", "csv_recon", "decisions", "expiry_checklist",
+                                    "assignment_watch", "trigger_levels", "beta_refresh", "scenario",
+                                    "dividend_source"}),
                          routines.FIXTURE_SET_TOOLS)
         self.assertTrue(routines.FIXTURE_SET_TOOLS <= set(routines.STEP_TOOLS))
 
@@ -306,8 +308,12 @@ class StructuralRulesTest(unittest.TestCase):
         self.assertEqual((), routines.day_slots(manifest, "lean", TUESDAY))
 
     def test_schema_and_top_level_keys(self) -> None:
-        self.assert_refused(self.mutate("schema_version = 1\n", "schema_version = 2\n"), "schema_version must be 1")
-        self.assert_refused(self.mutate("schema_version = 1\n", ""), "schema_version must be 1")
+        # schema 2 refuses the schema-1 keys (tests/engine/test_schedule.py covers schema 2 itself)
+        self.assert_refused(self.mutate("schema_version = 1\n", "schema_version = 2\n"),
+                            "unknown top-level key 'profiles' (allowed: schema_version, routine)")
+        self.assert_refused(self.mutate("schema_version = 1\n", "schema_version = 3\n"),
+                            "schema_version must be one of 1, 2")
+        self.assert_refused(self.mutate("schema_version = 1\n", ""), "schema_version must be one of 1, 2")
         self.assert_refused(self.mutate("schema_version = 1\n", "schema_version = 1\nextra = 3\n"),
                             "unknown top-level key 'extra'")
         self.assert_refused("schema_version = 1\n[profiles.turbo]\ndescription = \"x\"\n",
@@ -555,7 +561,7 @@ class AutoreviewTest(unittest.TestCase):
         self.assertEqual(list(routines.RULE_KEYS), list(texts))
         self.assertEqual({"allow": ALLOW_CHARS, "ask_first_writes": 487, "ask_first_owner_authority": 391},
                          {key: len(value) for key, value in texts.items()})
-        self.assertIn(": %s. These runs" % ", ".join(ROUTINE_IDS), texts["allow"])
+        self.assertIn(": %s. These runs" % ", ".join(ROUTINE_IDS + ["plan", "check", "close", "weekly"]), texts["allow"])
         self.assertTrue(texts["allow"].startswith("Allow automatically: the command python3 "
                                                   "/workspace/aegis-grok-desk/scripts/routine.py followed by"))
         self.assertTrue(texts["ask_first_writes"].startswith("Ask first: placing, modifying or cancelling an order;"))
@@ -573,7 +579,7 @@ class AutoreviewTest(unittest.TestCase):
         planned = dataclasses.replace(self.manifest, routines=tuple(
             dataclasses.replace(self.manifest.routines[0], id=routine_id) for routine_id in PLANNED_IDS))
         texts = routines.rules_text(planned, self.autoreview)
-        self.assertEqual(648, len(texts["allow"]), "15 planned routine ids (roll-window, t1-call, midday-limits dropped)")
+        self.assertEqual(913, len(texts["allow"]), "15 planned routine ids and the 4 of manifest-v2.toml")
         self.assertEqual([], routines.rules_text_problems(planned, self.autoreview))
 
     def test_too_long_and_unnamed_texts_are_problems(self) -> None:
@@ -582,7 +588,7 @@ class AutoreviewTest(unittest.TestCase):
             dataclasses.replace(self.manifest.routines[0], id=routine_id) for routine_id in long_ids))
         problems = routines.rules_text_problems(many, self.autoreview)
         self.assertEqual(1, len(problems), problems)
-        self.assertIn("[allow_routines] renders to 1051 characters (limit 1000)", problems[0])
+        self.assertIn("[allow_routines] renders to 1316 characters (limit 1000)", problems[0])
         dropped = dataclasses.replace(self.autoreview, allow_template=self.autoreview.allow_template.replace(
             "{routine_ids}", "the desk's routines"))
         problems = routines.rules_text_problems(self.manifest, dropped)

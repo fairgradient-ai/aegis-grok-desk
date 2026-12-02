@@ -1,0 +1,54 @@
+# Aegis Desk routine manifest (schema 2). One Bot, the Aegis Desk Lead, owns every routine: four ids, 21 runs a
+# week. routines/manifest.toml keeps the schema-1 routines until the v2 update retires them (docs/UPDATING.md).
+# Each chain ends with compose, which prints the one message the routine posts, ending in the status line.
+schema_version = 2
+
+[[routine]]
+id = "plan"
+owner = "desk-lead"
+et = ["10:15"]
+days = ["Mon", "Tue", "Wed", "Thu", "Fri"]
+trading_days_only = true
+chain = ["desk_doctor --quick", "csv_recon", "book --snapshot", "expiry_checklist --week", "decision_calendar --days 3", "assignment_watch", "decisions --run plan", "compose --plan"]
+posts = "always"
+quiet_rule = "Always one message: book line, decision cards, on-track names, heads-ups, status line."
+approval_boundary = "Read-only steps; writes only state/recs/ and the run record. Never places, modifies or cancels orders."
+prompt = "Run python3 /workspace/aegis-grok-desk/scripts/routine.py plan --slot {slot} and post its output verbatim."
+
+[[routine]]
+id = "check"
+owner = "desk-lead"
+et = ["11:45", "14:15"]
+early_close_skip = ["14:15"]
+days = ["Mon", "Tue", "Wed", "Thu", "Fri"]
+trading_days_only = true
+chain = ["book --snapshot", "expiry_checklist --final-call", "decision_calendar --days 3", "assignment_watch", "decisions --run check", "compose --check"]
+depends_on = { routine = "plan", min_gap_min = 60 }
+posts = "changes"
+quiet_rule = "Posts a new or changed card, a newly fired book rule, a re-posted forced expiry card, a data problem or a missed run (checks at 11:45 and 14:15). On a deadline day it always posts. Otherwise quiet."
+approval_boundary = "Read-only steps; writes only state/recs/ and the run record. Never places, modifies or cancels orders."
+prompt = "Run python3 /workspace/aegis-grok-desk/scripts/routine.py check --slot {slot} and post its output verbatim."
+
+[[routine]]
+id = "close"
+owner = "desk-lead"
+et = ["16:40"]
+days = ["Mon", "Tue", "Wed", "Thu", "Fri"]
+trading_days_only = true
+chain = ["book --snapshot --report", "trigger_levels --from-snapshot", "assignment_watch", "csv_recon", "signal_journal --close", "rules_sanity", "compose --close"]
+posts = "always"
+quiet_rule = "Always one message: P/L, decisions made and open, tomorrow's dates, broker alerts, runs today."
+approval_boundary = "Read-only steps; writes only the journals, state/recs/ and the run record. Never places, modifies or cancels orders."
+prompt = "Run python3 /workspace/aegis-grok-desk/scripts/routine.py close --slot {slot} and post its output verbatim."
+
+[[routine]]
+id = "weekly"
+owner = "desk-lead"
+et = ["10:00"]
+days = ["Sat"]
+trading_days_only = false
+chain = ["csv_recon", "scenario --from-snapshot", "decision_calendar --days 7", "calendar_check", "dividend_source", "weekly_review", "compose --weekly"]
+posts = "always"
+quiet_rule = "Always one message: the week's decisions, positions reconciled, next week's calendar, stress in three lines."
+approval_boundary = "Read-only steps; writes only research/ caches and the run record. Never places, modifies or cancels orders."
+prompt = "Run python3 /workspace/aegis-grok-desk/scripts/routine.py weekly --slot {slot} and post its output verbatim."

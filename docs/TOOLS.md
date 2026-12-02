@@ -32,7 +32,7 @@ One exit-code table for every tool:
 ## ack
 
 - script: `scripts/ack.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: the owner's acknowledgements: list and show the open signals with their re-post ladder, ack, snooze or record acted on a signal, acknowledge the configuration hashes book_check compares, and record the owner's readback of the connected apps and MCP servers
 - network access: none
@@ -74,7 +74,7 @@ Payload (`--json` envelope key `payload`):
 ## alert_lint
 
 - script: `scripts/alert_lint.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: prove that a message carries only numbers the desk emitted, the fixed footer and no trade language (exit 0 passes, 1 fails: the message must not be posted)
 - network access: none
@@ -105,7 +105,7 @@ Payload (`--json` envelope key `payload`):
 ## assignment_watch
 
 - script: `scripts/assignment_watch.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: dividend (extrinsic-versus-dividend, bid side) and pin tiers for the open option legs with act-by times (a short leg's session close or the owner's broker cutoff), with the American model's early-exercise line and dividend note beside them; UNAVAILABLE when a dividend or quote is unknown
 - network access: GET https://data.alpaca.markets/v2/stocks/quotes/latest and /v1beta1/options/quotes/latest only (through the quote cache); none with --offline
@@ -144,7 +144,7 @@ Payload (`--json` envelope key `payload`):
 ## beta_refresh
 
 - script: `scripts/beta_refresh.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: each held underlying's beta against SPY from split-adjusted daily closes (252 closes to the previous trading day), written to data/beta/<ET date>.json for the book's beta-weighted delta
 - network access: GET https://data.alpaca.markets/v2/stocks/bars (adjustment=split) only, through the quote cache; none with --offline
@@ -174,7 +174,7 @@ Payload (`--json` envelope key `payload`):
 ## book
 
 - script: `scripts/book.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: the book of record: every position marked from the desk's quotes with IV, Greeks, P/L, payoff metrics and day P/L against the desk's own snapshot; unavailable is a verdict (exit 20), never a zero
 - network access: GET https://data.alpaca.markets/v2/stocks/quotes/latest and /v1beta1/options/quotes/latest only (through the quote cache); none with --offline
@@ -211,7 +211,7 @@ Payload (`--json` envelope key `payload`):
 ## book_check
 
 - script: `scripts/book_check.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: the routine check: the book, the adopted exit rules, the rule state and the posting rules; prints the linted message to post (EXIT SIGNAL, WATCH, UNAVAILABLE, CONFIG CHANGED, pre-close, watch alive) or quiet; --post records it
 - network access: GET https://data.alpaca.markets/v2/stocks/quotes/latest and /v1beta1/options/quotes/latest only (through the quote cache); none with --offline
@@ -268,7 +268,7 @@ Payload (`--json` envelope key `payload`):
 ## calendar_check
 
 - script: `scripts/calendar_check.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: freshness lint of research/calendar.toml: STALE, MISSING, UNKNOWN_DIVIDEND, PAST and NO_YIELD findings against the held symbols and the short-call underlyings; no network, nothing written
 - network access: none
@@ -301,10 +301,44 @@ Payload (`--json` envelope key `payload`):
 - `verdict`: `"clean | unavailable"`
 - `warnings`: `["string"]`
 
+## compose
+
+- script: `scripts/compose.py`
+- tool version: 2.0.0
+- mode: read-only
+- description: the one message of a schema-2 routine (Plan, check, Close, Weekly) from this run's step artifacts, ending in the status line; never silent: a crash still prints a fallback message
+- network access: none (reads this run's step artifacts and the desk's state files)
+
+| Flag | Value | Help |
+| --- | --- | --- |
+| `-h`, `--help` | none | show this help message and exit |
+| `--json` | none | print one JSON envelope (schema_version 1) instead of prose |
+| `--schema` | none | describe the JSON output and the exit codes, then exit 0 without network or desk access |
+| `--timeout` | `SECONDS` | finite positive timeout for any single network request (default 10.0) |
+| `--desk-root` | `DIR` | desk directory (desk.toml, positions.csv, state/); default: the current directory. --offline runs and fixture runs must pass it explicitly |
+| `--offline` | none | never open a network connection; use only what --desk-root holds (requires --desk-root) |
+| `--now` | `ISO-8601-UTC` | override the current instant (for example 2026-11-03T19:50:00Z or ...+00:00); testing and replay |
+| `--plan` | none | the plan message |
+| `--check` | none | the check message |
+| `--close` | none | the close message |
+| `--weekly` | none | the weekly message |
+
+Payload (`--json` envelope key `payload`):
+
+- `deadline_day`: `"boolean (sticky for the ET day)"`
+- `emitted`: `["string (every number the message prints: the recommendation lint's list)"]`
+- `error`: `"string | null (the exception's class when a fallback printed)"`
+- `kind`: `"plan | check | close | weekly"`
+- `layer`: `"0 (normal) | 1 (fallback) | 2 (fallback, standard library only)"`
+- `message`: `"string (the text the routine posts; 'quiet' for a check with no news)"`
+- `missed`: `["'<routine> <HH:MM> <YYYY-MM-DD>' (slots with no run record since the last run)"]`
+- `quiet`: `"boolean"`
+- `written`: `["desk-root relative paths written"]`
+
 ## csv_recon
 
 - script: `scripts/csv_recon.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: reconcile positions.csv: settle expired legs from official closes and settlement values, list proposed edits (never applied), check quotes, coverage, roll links and acknowledged-but-unchanged groups, snapshot the file; CLEAN / EDITS_PENDING / UNAVAILABLE / ERRORS
 - network access: GET https://data.alpaca.markets/v2/stocks/quotes/latest, /v1beta1/options/quotes/latest and /v2/stocks/bars only (through the quote cache); none with --offline
@@ -345,7 +379,7 @@ Payload (`--json` envelope key `payload`):
 ## decision_calendar
 
 - script: `scripts/decision_calendar.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: the owner's dated decision points in date order: act-by instants and last trading days of the open option legs, and the held symbols' ex-dividend and earnings dates with their sources; an unknown date is UNAVAILABLE
 - network access: none
@@ -375,7 +409,7 @@ Payload (`--json` envelope key `payload`):
 ## decisions
 
 - script: `scripts/decisions.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: one decision per held group from your fired rules and the roll analysis (ROLL, CLOSE, LET ASSIGN, HOLD, DECIDE ...), deadlines first; rolls priced only where the table reads them; facts only until you switch recommendations on
 - network access: GET market data through quote_cache (the book's one quotes batch, then at most four chains a run)
@@ -396,9 +430,10 @@ Payload (`--json` envelope key `payload`):
 Payload (`--json` envelope key `payload`):
 
 - `as_of`: `"RFC 3339 (the book's instant)"`
+- `book`: `{"closed_ytd": "string | null", "largest": "{symbol, pct} | null", "open_pct": "signed string | null (of the cost of the groups with usable data)", "open_pl": "string | null (unrealized at mid)"}`
 - `book_notes`: `[{"exit_signal": "boolean", "new": "boolean", "post": "boolean", "rule_id": "string"}]`
 - `budget`: `{"cached": ["trade id (served from today's day cache)"], "chains_left": "integer", "chains_used": "integer", "funded": ["trade id"], "skipped": ["trade id"]}`
-- `decisions`: `[{"act_by": "YYYY-MM-DD | null (the expiry of the leg at risk)", "action": "ROLL | CLOSE | LET_ASSIGN | LET_EXERCISE | HOLD | DECIDE | UNPRICED | ON_TRACK | CHECK_DATA | OPEN", "cause": "string", "forced": "boolean", "group_id": "string", "priced_utc": "ISO-8601 UTC | null (when the roll was priced; earlier today = the day cache)", "reason": "group_quarantined | quotes_unusable | rule_close | expiry_assign_ok | long_exercise_ok | expiry_quotes_unusable | expiry_spot_unknown | exit_signal_close | exit_signal_decide | expiry_roll | expiry_unpriced | expiry_close | expiry_hedge_roll | long_expiry_close | rule_roll | roll_unpriced | no_roll_close | no_roll_hold | rule_hold | on_track", "retryable": "boolean", "roll": "{candidate_id, net_text} | null (ROLL only, as roll_analysis emitted it)", "roll_reason": "string | null (the roll tool's own words for not_offered / not_allowed / not_priced)", "roll_status": "passed | none_passed | not_offered | not_allowed | not_priced", "rule_ids": ["rule id"], "structure": "string | null", "thin": "boolean | null", "trade_id": "string", "trading_days_left": "integer | null", "underlying": "string | null", "walk_away": "{net, words, moves_with} | null (from your criteria; ROLL only)", "worst_grade": "A-F | empty"}]`
+- `decisions`: `[{"act_by": "YYYY-MM-DD | null (the expiry of the leg at risk)", "action": "ROLL | CLOSE | LET_ASSIGN | LET_EXERCISE | HOLD | DECIDE | UNPRICED | ON_TRACK | CHECK_DATA | OPEN", "card": {"alert": "{symbol, level, direction, words, ask} | null (HOLD: the short strike 0.01 beyond)", "legs": [{"expiry": "YYYY-MM-DD | null", "fresh_ask": "string | null", "fresh_bid": "string | null", "instrument_type": "option | stock", "itm": "boolean | null", "occ": "string | null", "open_quantity": "string (signed)", "right": "CALL | PUT | null", "strike": "string | null", "underlying": "string"}], "max_profit": "string | null (the group's, from the book)", "quotes_et": "HH:MM | null", "roll": "{held, new, net_total, quotes_et, before{max_profit, breakeven}, after{...}} | null (ROLL)", "roll_counts": "{passed, total} | null (when rolls were checked)", "spot": "string | null", "spot_et": "HH:MM | null", "spot_grade": "A-F | null"}, "cause": "string", "forced": "boolean", "group_id": "string", "priced_utc": "ISO-8601 UTC | null (when the roll was priced; earlier today = the day cache)", "reason": "group_quarantined | quotes_unusable | rule_close | expiry_assign_ok | long_exercise_ok | expiry_quotes_unusable | expiry_spot_unknown | exit_signal_close | exit_signal_decide | expiry_roll | expiry_unpriced | expiry_close | expiry_hedge_roll | long_expiry_close | rule_roll | roll_unpriced | no_roll_close | no_roll_hold | rule_hold | on_track", "retryable": "boolean", "roll": "{candidate_id, net_text} | null (ROLL only, as roll_analysis emitted it)", "roll_reason": "string | null (the roll tool's own words for not_offered / not_allowed / not_priced)", "roll_status": "passed | none_passed | not_offered | not_allowed | not_priced", "rule_ids": ["rule id"], "structure": "string | null", "thin": "boolean | null", "trade_id": "string", "trading_days_left": "integer | null", "underlying": "string | null", "walk_away": "{net, words, moves_with} | null (from your criteria; ROLL only)", "worst_grade": "A-F | empty"}]`
 - `disclosure_acknowledged`: `"boolean (recommend-v1 in desk.toml)"`
 - `enabled`: `"boolean ([recommend] enabled)"`
 - `exit_code`: `"0 | 10 | 20"`
@@ -412,7 +447,7 @@ Payload (`--json` envelope key `payload`):
 ## desk_doctor
 
 - script: `scripts/desk_doctor.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: the desk doctor: release pin, interpreter, holiday table, key source, paper key, machine role, broker-looking environment names, desk files, market status, connector readback, heartbeats and the engine selftest; PASS / WARN / FAIL per check, one verdict, state/doctor.json
 - network access: GET https://paper-api.alpaca.markets/v2/clock once with the paper key pair (full mode only); none with --offline, --quick or --selftest
@@ -445,7 +480,7 @@ Payload (`--json` envelope key `payload`):
 ## desk_init
 
 - script: `scripts/desk_init.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: render desk.toml once from the owner's interview answers (the ex-dividend and earnings intake into research/calendar.toml and the structuring intake into structuring.toml), byte for byte, validated before it is written; owner-authority
 - network access: none
@@ -477,10 +512,40 @@ Input (`--schema` key `input`):
 
 - `answers`: `{"desk": {"cadence_profile": "lean | active", "chatty_or_quiet": "chatty | quiet (optional and retired: nothing reads it)", "engagement": "string (optional and retired: nothing reads it)"}, "earnings": {"SYMBOL": "{date YYYY-MM-DD, time pre | post | unknown, status confirmed | estimated} or {status none, source string} (optional; written to research/calendar.toml with the ex_dividends of the same answers)"}, "ex_dividends": {"SYMBOL": "{date YYYY-MM-DD, amount decimal string, yield decimal string (optional: the dividend yield as a fraction, 0.0090 is 0.90 %), status confirmed | estimated} or {status none, source string} (optional; written to research/calendar.toml)"}, "levels": {"penny_all_classes": ["OCC root (optional)"], "penny_classes": ["OCC root (optional)"]}, "market_data": {"credentials_file": "string (optional; a file with no group or other permission bits holding the key ID on line 1 and the secret on line 2)", "host": "paper (live is refused: the desk holds an Alpaca paper key pair only)", "key_env": "string (the NAME of the environment variable that holds the paper key ID, for example APCA_API_KEY_ID; never the key itself)", "secret_env": "string (the NAME of the environment variable that holds the paper secret, for example APCA_API_SECRET_KEY; never the secret itself)"}, "owner": {"accounts": [{"approval_level": "integer 0-5 (optional; read before owner.approval_level for this account)", "cash": "decimal string >= 0 (optional; the free cash not securing open short puts; with cash_as_of)", "cash_as_of": "YYYY-MM-DD (with cash; older than 5 trading days the check is UNAVAILABLE)", "name": "string", "type": "cash | margin | ira"}], "approval_level": "integer 0-5 (self-attested)", "attention_thresholds": {"pl_day_pct": "decimal string (optional and retired: nothing reads it)", "pl_trade_abs": "decimal string (optional and retired)"}, "broker_exercise_cutoff_et": "HH:MM (America/New_York)", "declared_equity": "decimal string, for example \"250000.00\"", "disclosures_acknowledged": ["string"]}, "rates": {"as_of": "YYYY-MM-DD", "risk_free_rate": "decimal string", "source": "string"}, "schema_version": "1 (desk, owner, market_data and rates go together; give them, ex_dividends, earnings, structuring, or any of these together)", "sourced_dividends": {"SYMBOL": "{date YYYY-MM-DD, amount decimal string, checked_utc RFC 3339 UTC} (optional, alone: dividend_source.py's proposal; updates the symbol's ex_dividend entry in the existing research/calendar.toml, needs --replace --owner-tapped)"}, "structuring": {"collar": {"band_weights": "{dte, floor_pct, cap_pct, quote: decimal string > 0 and <= 10} (optional; band_centre only; each absent band weighs 1; writes schema_version 2)", "cap_pct": "[lo, hi] of decimal strings: percent of the share price above it, 0 < lo < hi <= 100", "cap_pct_centre": "decimal string (optional; band_centre only; inside cap_pct; writes schema_version 2)", "dte": "[lo, hi] of integers: calendar days, 7 <= lo < hi <= 400 and hi - lo <= 90", "dte_centre": "decimal string (optional; band_centre only; inside dte; writes schema_version 2)", "earnings": "exclude | allow", "enabled": "boolean", "ex_dividend": "exclude | allow", "expirations": "monthly | weekly (optional; weekly adds the week-end expirations and needs a dte window of at most 21 days; writes schema_version 2)", "floor_pct": "[lo, hi] of decimal strings: percent of the share price below it, 0 <= lo < hi <= 50", "floor_pct_centre": "decimal string (optional; band_centre only; inside floor_pct; writes schema_version 2)", "max_net_debit": "decimal string >= 0 (per share; 0.00 is a zero cost or a credit)", "objective": "cap_within_budget | band_centre", "strike_floor": "cost_basis | none"}, "covered_call": {"abs_delta": "[lo, hi] of decimal strings: 0.05 <= lo < hi <= 0.60, at most 2 places", "abs_delta_centre": "decimal string (optional; band_centre only; inside abs_delta; writes schema_version 2)", "band_weights": "{dte, abs_delta, quote: decimal string > 0 and <= 10} (optional; band_centre only; each absent band weighs 1; writes schema_version 2)", "dte": "[lo, hi] of integers: calendar days, 7 <= lo < hi <= 400 and hi - lo <= 90", "dte_centre": "decimal string (optional; band_centre only; inside dte; writes schema_version 2)", "earnings": "exclude | allow", "enabled": "boolean", "ex_dividend": "exclude | allow", "expirations": "monthly | weekly (optional; weekly adds the week-end expirations and needs a dte window of at most 21 days; writes schema_version 2)", "min_credit": "decimal string >= 0.01 (per share, at the bid)", "objective": "extrinsic_per_day | band_centre", "strike_floor": "cost_basis | none"}, "disclosure_acknowledged": "structuring-suggestions-1 (given only after the owner acknowledges the disclosure the interview shows last)", "general": {"max_candidates_shown": "integer 1-10 (the text only; JSON lists every candidate)", "max_spread_pct": "decimal string: percent, 0 < x <= 25"}, "protective_put": {"band_weights": "{dte, floor_pct, quote: decimal string > 0 and <= 10} (optional; band_centre only; each absent band weighs 1; writes schema_version 2)", "dte": "[lo, hi] of integers: calendar days, 7 <= lo < hi <= 400 and hi - lo <= 90", "dte_centre": "decimal string (optional; band_centre only; inside dte; writes schema_version 2)", "enabled": "boolean", "expirations": "monthly | weekly (optional; weekly adds the week-end expirations and needs a dte window of at most 21 days; writes schema_version 2)", "floor_pct": "[lo, hi] of decimal strings: percent of the share price below it, 0 <= lo < hi <= 50", "floor_pct_centre": "decimal string (optional; band_centre only; inside floor_pct; writes schema_version 2)", "objective": "stress_cost_per_day | band_centre", "stress_drop_pct": "decimal string: percent, above the floor band's hi and at most 90"}, "roll": {"abs_delta": "[lo, hi] of decimal strings: 0.05 <= lo < hi <= 0.60, at most 2 places", "credit_only": "boolean (a net debit fails it; a zero net passes)", "dte": "[lo, hi] of integers: calendar days, 7 <= lo < hi <= 400 and hi - lo <= 90", "earnings": "exclude | allow", "enabled": "boolean", "ex_dividend": "exclude | allow", "expirations": "monthly | weekly (optional; weekly adds the week-end expirations and needs a dte window of at most 21 days; writes schema_version 2)", "min_credit": "decimal string >= 0.01 (per share, the new call's bid)", "objective": "extrinsic_per_day | net_extrinsic_per_added_day", "roll_test": "credit | net_time_value | none (optional; given in place of credit_only; net_time_value fails a roll whose new call holds less time value than the held call; writes schema_version 2)", "strike_floor": "cost_basis | none"}}}`
 
+## desk_status
+
+- script: `scripts/desk_status.py`
+- tool version: 2.0.0
+- mode: read-only
+- description: is the desk running: last run, today's slots, this week's runs, open cards and the next message that is certain to come, from the schedule and the run records
+- network access: none
+
+| Flag | Value | Help |
+| --- | --- | --- |
+| `-h`, `--help` | none | show this help message and exit |
+| `--json` | none | print one JSON envelope (schema_version 1) instead of prose |
+| `--schema` | none | describe the JSON output and the exit codes, then exit 0 without network or desk access |
+| `--timeout` | `SECONDS` | finite positive timeout for any single network request (default 10.0) |
+| `--desk-root` | `DIR` | desk directory (desk.toml, positions.csv, state/); default: the current directory. --offline runs and fixture runs must pass it explicitly |
+| `--offline` | none | never open a network connection; use only what --desk-root holds (requires --desk-root) |
+| `--now` | `ISO-8601-UTC` | override the current instant (for example 2026-11-03T19:50:00Z or ...+00:00); testing and replay |
+
+Payload (`--json` envelope key `payload`):
+
+- `deadline_day`: `"boolean (as compose recorded it today)"`
+- `desk_state`: `"on | late"`
+- `emitted`: `["string"]`
+- `last_run`: `"{routine, slot, started_et, posted} | null"`
+- `message`: `"string (the block printed)"`
+- `missed`: `["'<routine> <HH:MM> <YYYY-MM-DD>'"]`
+- `open_cards`: `["integer"]`
+- `today`: `[{"routine": "string", "slot": "HH:MM", "words": "posted | quiet | next | certain | missed | later"}]`
+- `week`: `{"expected": "integer (slots due so far this week)", "ran": "integer"}`
+
 ## dividend_source
 
 - script: `scripts/dividend_source.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: the held symbols' declared cash dividends from Alpaca's corporate actions, compared with research/calendar.toml and proposed as desk_init.py answers the owner taps; writes nothing
 - network access: GET https://data.alpaca.markets/v1/corporate-actions (types=cash_dividend) only; none with --offline
@@ -514,7 +579,7 @@ Payload (`--json` envelope key `payload`):
 ## eod_summary
 
 - script: `scripts/eod_summary.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: the Morning Desk Sheet (default) or the EOD Desk Brief (--brief): one linted message composed from the desk's own records (doctor, reconciliation, docket, levels, book snapshot, journals, heartbeats); never fetches, writes nothing
 - network access: none
@@ -551,7 +616,7 @@ Payload (`--json` envelope key `payload`):
 ## exit_check
 
 - script: `scripts/exit_check.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: the adopted exit rules evaluated against the book: one verdict per group (EXIT_SIGNAL, UNAVAILABLE, WATCH, HOLD) with every fired, pending, unavailable and suppressed rule; reads the rule state, never writes it
 - network access: GET https://data.alpaca.markets/v2/stocks/quotes/latest and /v1beta1/options/quotes/latest only (through the quote cache); none with --offline or --book
@@ -594,7 +659,7 @@ Payload (`--json` envelope key `payload`):
 ## exit_ticket
 
 - script: `scripts/exit_ticket.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: a ticket for a group you hold in positions.csv, only when you ask: the legs of CLOSE, UNWIND_STOCK, LET_ASSIGN, MONETIZE_PUT or ROLL in the safe order with their quotes, the approval-level check, the cash and the realized estimate; you supply the limit and act in your brokerage account
 - network access: GET https://data.alpaca.markets/v2/stocks/quotes/latest and /v1beta1/options/quotes/latest (one batch of the group's symbols) and, for ROLL, the replacement expiration's chain (https://paper-api.alpaca.markets/v2/options/contracts, then https://data.alpaca.markets/v1beta1/options/snapshots/<UNDERLYING>), through the quote cache; none with --offline
@@ -659,7 +724,7 @@ Payload (`--json` envelope key `payload`):
 ## expiry_checklist
 
 - script: `scripts/expiry_checklist.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: expiry-week docket (--week), T-1 preview (--tomorrow) or Final Call sheet (--final-call) for the open option legs: settlement, implications, act-by times (a short leg's session close or the owner's broker cutoff), dividend and pin tiers
 - network access: GET https://data.alpaca.markets/v2/stocks/quotes/latest and /v1beta1/options/quotes/latest only (through the quote cache); none with --offline
@@ -701,7 +766,7 @@ Payload (`--json` envelope key `payload`):
 ## heartbeat
 
 - script: `scripts/heartbeat.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: record one routine heartbeat (state/heartbeat/<id>.json plus history.jsonl) with its lateness against the scheduled ET slot, or list the recorded heartbeats with their ages
 - network access: none
@@ -735,7 +800,7 @@ Payload (`--json` envelope key `payload`):
 ## market_clock
 
 - script: `scripts/market_clock.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: NYSE session, ET time, minutes to close, previous close, next trading day and holiday-table status at an instant; with --expiry the DTE (calendar and trading), last trading day and exercise cutoff
 - network access: none
@@ -775,7 +840,7 @@ Payload (`--json` envelope key `payload`):
 ## opening_bell
 
 - script: `scripts/opening_bell.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: a public market snapshot of one symbol: its quote, the nearest standard expiration at least 20 calendar days out, the ATM implied volatility and the expected move to it, stated two ways; not a signal
 - network access: GET https://data.alpaca.markets/v2/stocks/quotes/latest, https://paper-api.alpaca.markets/v2/options/contracts (the expirations, then one expiration's contracts) and https://data.alpaca.markets/v1beta1/options/snapshots/<SYMBOL> only (at least four requests, more when a listing pages); none with --offline
@@ -819,7 +884,7 @@ Payload (`--json` envelope key `payload`):
 ## positions_check
 
 - script: `scripts/positions_check.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: validate positions.csv, group the legs into structures and run the first-observation plausibility check of every open leg against its quote; CLEAN, or the quarantined groups and file errors (never writes the file)
 - network access: GET https://data.alpaca.markets/v2/stocks/quotes/latest and /v1beta1/options/quotes/latest only (through the quote cache); none with --offline
@@ -854,7 +919,7 @@ Payload (`--json` envelope key `payload`):
 ## propose
 
 - script: `scripts/propose.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: on the owner's request only: a covered call, protective put or collar on a group that holds shares only, priced from that underlying's own chains, labelled against the owner's structuring.toml and ranked by its declared objective; names one best candidate when one passes every criterion; never a new symbol, a spread, an uncovered short or a cash-secured put; never in a routine
 - network access: GET https://data.alpaca.markets/v2/stocks/quotes/latest, /v1beta1/options/quotes/latest and /v1beta1/options/snapshots/<UNDERLYING>, and https://paper-api.alpaca.markets/v2/options/contracts (expirations and chain listings) only, through the quote cache (no new fetch once a run has made 40 requests; at most 4 chains a run); none with --offline
@@ -922,7 +987,7 @@ Payload (`--json` envelope key `payload`):
 ## quote_cache
 
 - script: `scripts/quote_cache.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: serve quotes from the desk cache or the GET-only Alpaca paper client (TTL, 200/min budget, chains on demand); never places, modifies or cancels an order
 - network access: GET https://data.alpaca.markets/v2/stocks/quotes/latest, /v1beta1/options/quotes/latest and, for --chain, /v1beta1/options/snapshots/<SYMBOL> with https://paper-api.alpaca.markets/v2/options/contracts only; none with --offline
@@ -957,7 +1022,7 @@ Payload (`--json` envelope key `payload`):
 ## quote_qc
 
 - script: `scripts/quote_qc.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: grade quotes A-F: session-aware per-side freshness against the desk's bound, spread bands, fair and liquidation marks; stale or missing is UNAVAILABLE (exit 20), never HOLD
 - network access: GET https://data.alpaca.markets/v2/stocks/quotes/latest and /v1beta1/options/quotes/latest only (through the quote cache); none with --offline
@@ -984,10 +1049,48 @@ Payload (`--json` envelope key `payload`):
 - `symbols`: `[{"age_min_ask": "integer | null", "age_min_bid": "integer | null", "as_of": "ISO-8601 UTC | null", "ask": "decimal string | null", "bid": "decimal string | null", "grade": "A | B | C | D | E | F", "label": "as of HH:MM:SS ET | as of close HH:MM ET | as of prior close YYYY-MM-DD HH:MM ET | NYSE closed | no quote", "mark_liq_long": "decimal string (bid) | null", "mark_liq_short": "decimal string (ask) | null", "mark_mid": "decimal string | null", "reasons": ["string"], "served_from": "fetch | cache | null", "spread_pct": "decimal string (2 dp) | null", "status": "fresh | stale | one_side_stale | undated | closed_day | missing", "symbol": "string", "usable_for_rules": "boolean (grade A-D)"}]`
 - `warnings`: `["string"]`
 
+## rec
+
+- script: `scripts/rec.py`
+- tool version: 2.0.0
+- mode: read-only
+- description: the owner's replies to recommendation cards by card number: resolve a typed reply, show a card, record done (drafting the positions-file lines), let it happen, alert set, skip or undo, print the choices or retry command, and switch recommendations on or off
+- network access: none
+
+| Flag | Value | Help |
+| --- | --- | --- |
+| `-h`, `--help` | none | show this help message and exit |
+| `--json` | none | print one JSON envelope (schema_version 1) instead of prose |
+| `--schema` | none | describe the JSON output and the exit codes, then exit 0 without network or desk access |
+| `--timeout` | `SECONDS` | finite positive timeout for any single network request (default 10.0) |
+| `--desk-root` | `DIR` | desk directory (desk.toml, positions.csv, state/); default: the current directory. --offline runs and fixture runs must pass it explicitly |
+| `--offline` | none | never open a network connection; use only what --desk-root holds (requires --desk-root) |
+| `--now` | `ISO-8601-UTC` | override the current instant (for example 2026-11-03T19:50:00Z or ...+00:00); testing and replay |
+| `action` (positional) | `reply \| show \| done \| let-happen \| alert-set \| skip \| undo \| choices \| retry \| recommend` (optional) | reply \| show \| done \| let-happen \| alert-set \| skip \| undo \| choices \| retry \| recommend (required except with --schema) |
+| `target` (positional) | `NUMBER\|TEXT\|on\|off` (optional) | the card number; the owner's message (reply); on or off (recommend) |
+| `--fill` | `WORDS` | done: the fill, as typed after 41d |
+| `--reason` | `WORD` | skip: an optional word for the journal |
+| `--owner-tapped` | none | the owner tapped the Ask-first card (required by done, let-happen and recommend) |
+
+Payload (`--json` envelope key `payload`):
+
+- `action`: `"reply | show | done | let-happen | alert-set | skip | undo | choices | retry | recommend"`
+- `card`: `"(show) the open.json entry of the card"`
+- `command`: `"(reply) the rec.py command line the reply maps to | null"`
+- `draft`: `"(done) {rows: [row], text: the whole positions.csv after the change, words: [string]} | null"`
+- `lines`: `["string (the text output)"]`
+- `number`: `"integer | null (the card)"`
+- `path`: `"(recorded, switched) desk-root relative paths written"`
+- `question`: `"(ask) string"`
+- `record`: `"(recorded) the journal/recs.jsonl record"`
+- `result`: `"command | show | ask | refuse | recorded | printed | switched"`
+- `standing`: `"(show) the reply that stands on the card | null"`
+- `why`: `"(refuse) string"`
+
 ## roll_analysis
 
 - script: `scripts/roll_analysis.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: on the owner's request only: the replacement candidates for the short call of a covered call, the long put of a protective put or the short put of a cash-secured put, priced from that underlying's own chains, labelled against the owner's structuring.toml and ranked by its declared objective; names one best candidate when one passes every criterion; never in a routine
 - network access: GET https://data.alpaca.markets/v2/stocks/quotes/latest, /v1beta1/options/quotes/latest and /v1beta1/options/snapshots/<UNDERLYING>, and https://paper-api.alpaca.markets/v2/options/contracts (expirations and chain listings) only, through the quote cache (no new fetch once a run has made 40 requests; at most 4 chains a run); none with --offline
@@ -1054,7 +1157,7 @@ Payload (`--json` envelope key `payload`):
 ## routine
 
 - script: `scripts/routine.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: the single routine entry point: checks the release pin, runs one manifest routine's steps in-process with JSON captured, composes and lints the one message the Bot posts verbatim, and records the heartbeat, the journal, the step copies and the run record
 - network access: GET https://data.alpaca.markets/... and https://paper-api.alpaca.markets/v2/options/contracts only (Alpaca paper market data), through the step tools' quote cache; none with --offline
@@ -1095,7 +1198,7 @@ Payload (`--json` envelope key `payload`):
 - `run_record`: `"reports/routines/<ET date>/<routine>-<HHMM of the slot>.json | null (not written)"`
 - `run_utc`: `"ISO-8601 UTC (--now or the clock read once)"`
 - `slot`: `"HH:MM (America/New_York)"`
-- `steps`: `[{"argv": ["the exact argv main() received"], "artifact": "reports/routines/<ET date>/steps/<slug>.json | null (not written)", "error_code": "the error envelope's code | step_crashed | bad_envelope | exit_<n> | null", "exit_code": "0 | 1 | 2 | 10 | 20", "status": "the envelope status | error (crashed, no envelope)", "step": "the step's slug (tool and flags joined with -)", "tool": "assignment_watch | beta_refresh | book | book_check | calendar_check | csv_recon | decision_calendar | desk_doctor | dividend_source | eod_summary | expiry_checklist | rules_sanity | scenario | signal_journal | trigger_levels | weekly_review"}]`
+- `steps`: `[{"argv": ["the exact argv main() received"], "artifact": "reports/routines/<ET date>/steps/<slug>.json | null (not written)", "error_code": "the error envelope's code | step_crashed | bad_envelope | exit_<n> | null", "exit_code": "0 | 1 | 2 | 10 | 20", "status": "the envelope status | error (crashed, no envelope)", "step": "the step's slug (tool and flags joined with -)", "tool": "assignment_watch | beta_refresh | book | book_check | calendar_check | compose | csv_recon | decision_calendar | decisions | desk_doctor | dividend_source | eod_summary | expiry_checklist | rules_sanity | scenario | signal_journal | trigger_levels | weekly_review"}]`
 - `warnings`: `["string"]`
 - `withheld`: `[{"codes": ["alert_lint finding codes"], "step": "slug", "tool": "string"}]`
 - `written`: `["desk-root relative paths this tool wrote (the steps' own writes are in their copies)"]`
@@ -1103,7 +1206,7 @@ Payload (`--json` envelope key `payload`):
 ## routine_audit
 
 - script: `scripts/routine_audit.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: the routine budget per cadence profile, the Grok Bot Auto-review texts rendered from the manifest, and the day audit of the routine heartbeats (expected, ran, late, missed); posts nothing
 - network access: none
@@ -1136,14 +1239,14 @@ Payload (`--json` envelope key `payload`):
 - `mode`: `"budget | rules_text | day | week"`
 - `profile`: `"(day, week) lean | active"`
 - `profiles`: `[{"additive": "boolean", "description": "string", "name": "lean | active", "routines": [{"days": ["Mon"], "id": "string", "owner": "string", "runs_per_week": "integer", "slots": ["HH:MM"]}], "runs_per_week": "integer"}]`
-- `routine_ids`: `["string, manifest order"]`
+- `routine_ids`: `["string: the ids the Allow rule names, the manifest's then routines/manifest-v2.toml's"]`
 - `rules`: `{"allow": "(rules_text) string", "ask_first_owner_authority": "string", "ask_first_writes": "string"}`
 - `warnings`: `["string"]`
 
 ## rules_adopt
 
 - script: `scripts/rules_adopt.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: adopt one exit rulebook version, owner-tapped: lint against the held structures, refuse during regular trading hours, copy it immutably, write rules/ADOPTED, append rules/CHANGELOG.md and carry the rule state forward
 - network access: none
@@ -1188,7 +1291,7 @@ Payload (`--json` envelope key `payload`):
 ## rules_diff
 
 - script: `scripts/rules_diff.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: the adopted and a candidate rulebook evaluated on one book with a scratch rule state: the group verdicts that would change (exit 10), the rule and section results that differ, the rules added, removed and changed; nothing is written
 - network access: GET https://data.alpaca.markets/v2/stocks/quotes/latest and /v1beta1/options/quotes/latest only (through the quote cache); none with --offline or --book
@@ -1233,7 +1336,7 @@ Payload (`--json` envelope key `payload`):
 ## rules_replay
 
 - script: `scripts/rules_replay.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: a candidate rulebook replayed over the desk's past end-of-day snapshots against the adopted one: the days and groups whose verdict would have differed, and how many days; no profit or loss, nothing written
 - network access: none
@@ -1267,7 +1370,7 @@ Payload (`--json` envelope key `payload`):
 ## rules_sanity
 
 - script: `scripts/rules_sanity.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: the adopted rulebook, verified, linted against the structures held today (a new structure no rule reaches); --memo prints its weekly memo; no market data, nothing written
 - network access: none
@@ -1298,7 +1401,7 @@ Payload (`--json` envelope key `payload`):
 ## scenario
 
 - script: `scripts/scenario.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: the book re-priced under spot and volatility moves (21 cells), or an event stress of one symbol through its earnings or ex-dividend date, on the book's model of record: a computation, not a forecast
 - network access: the book's one quotes request: GET https://data.alpaca.markets/v2/stocks/quotes/latest and /v1beta1/options/quotes/latest, through the quote cache; none with --offline
@@ -1338,7 +1441,7 @@ Payload (`--json` envelope key `payload`):
 ## signal_journal
 
 - script: `scripts/signal_journal.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: each signal's outcome from the desk's own records: when it was posted, the owner's mark and the group's end-of-day P/L at the mid; counts per rule in fixed words, never a money total; --close writes the day's facts
 - network access: none
@@ -1372,7 +1475,7 @@ Payload (`--json` envelope key `payload`):
 ## trigger_levels
 
 - script: `scripts/trigger_levels.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: the threshold-level sheet: every adopted rule of every open group as the option, spread or underlying price, band or date at which its own reading turns, linted; writes levels/<D>.md and levels/<D>.json (and plans/<group>.md with --plan); reads the rule state, never writes it
 - network access: GET https://data.alpaca.markets/v2/stocks/quotes/latest and /v1beta1/options/quotes/latest only (through the quote cache); none with --offline or --book
@@ -1408,7 +1511,7 @@ Payload (`--json` envelope key `payload`):
 ## vol_context
 
 - script: `scripts/vol_context.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: information only: the desk's own implied volatility per symbol from its end-of-day book snapshots, against the earlier recorded days (how many were lower, the range); changes no verdict; no network, nothing written
 - network access: none
@@ -1437,7 +1540,7 @@ Payload (`--json` envelope key `payload`):
 ## weekly_review
 
 - script: `scripts/weekly_review.py`
-- tool version: 1.0.0
+- tool version: 2.0.0
 - mode: read-only
 - description: the weekly review of your signals and your rules from the desk's own records: each signal's facts and the counts in fixed words, and a candidate rulebook replayed over the week; counts only, nothing written
 - network access: none

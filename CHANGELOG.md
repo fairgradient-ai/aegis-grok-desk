@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+Release 2.0.0 (prepared; breaking: one Bot and four routines replace eight Bots and fifteen routines).
+
+- **One Bot, four messages a day.** The Desk Lead runs `plan` (10:15 ET), `check` (11:45 and 14:15 ET, only news),
+  `close` (16:40 ET) and `weekly` (Saturday 10:00 ET) from `routines/manifest-v2.toml` (schema 2, 21 runs a week).
+  Every message ends with the status line: the next message that is certain to come and when its absence means the
+  desk stopped. `desk_status.py` prints the status block on "status".
+- **Recommendation cards** (`docs/RECOMMEND.md`): one numbered card per position from your fired rules and the roll
+  analysis (`aegis_desk/recommend.py`, `decisions.py`, `aegis_desk/cards.py`, `compose.py`), linted before posting.
+  Off until "recommend on".
+- **Replies by card number** (`rec.py`): `41d` with both leg prices drafts the positions-file lines, `41s` skips,
+  `41c` shows choices, `41u` undoes; a forced expiry card cannot be skipped and "let it happen" needs your tap.
+- **The update** (`docs/UPDATING.md`, "Release 2.0.0") lists the four new routines and every old routine slot and Bot
+  on one card; one tap confirms; the old ones are deleted and the new ones started.
+- **Auto-review rule 1 changes**: it also names `plan`, `check`, `close`, `weekly` and the `rec.py` replies. Rules 2
+  and 3 are unchanged.
+- The release-1 routines (`routines/manifest.toml`, schema 1) still ship for the update window and are retired one
+  release later.
+
 - **The 1.0.0 release record** (`docs/RELEASE.md`): the release commit, the gate, the pin check, CI and the oracle on
   it, the Claude Code checks on the tag (validation, both denials, the read, the marketplace install), the tag, the
   GitHub Release, and the decision for `main` until the next tag (the bump waits until just before it).
