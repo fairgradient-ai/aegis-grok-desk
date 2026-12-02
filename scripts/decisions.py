@@ -49,7 +49,7 @@ import exit_check  # noqa: E402
 import roll_analysis  # noqa: E402
 from aegis_desk import desk_config, desk_paths, exit_rules, market_clock, quote_cache, rule_state, state  # noqa: E402
 from aegis_desk import recommend as rec  # noqa: E402
-from aegis_desk import structuring, structuring_config, walk_away  # noqa: E402
+from aegis_desk import cards, structuring, structuring_config, walk_away  # noqa: E402
 from aegis_desk.version import release_version  # noqa: E402
 
 TOOL = "decisions"
@@ -434,26 +434,6 @@ def card_facts(item: GroupInput, document: Mapping[str, Any], action: str, entry
             "alert": hold_alert(legs, item.facts.structure) if action == "HOLD" else None}
 
 
-def book_facts(document: Mapping[str, Any]) -> Dict[str, Any]:
-    """The book line: open P/L at mid, its share of the cost of the groups with usable data, closed this year, and
-    the largest single-underlying concentration."""
-    portfolio = document.get("portfolio") or {}
-    open_pl = _dec(portfolio.get("unrealized_pl_mid"))
-    cost = sum((abs(_dec(group.get("net_cost")) or Decimal(0)) for group in document.get("groups") or ()
-                if group.get("data_quality") == "ok"), Decimal(0))
-    pct = None
-    if open_pl is not None and cost:
-        pct = (open_pl / cost * 100).quantize(Decimal("0.01"))
-    shares = ((portfolio.get("concentration") or {}).get("by_underlying") or {})
-    largest = None
-    if shares:
-        symbol = max(sorted(shares), key=lambda key: _dec(shares[key]) or Decimal(0))
-        largest = {"symbol": symbol, "pct": str(shares[symbol])}
-    return {"open_pl": _text(portfolio.get("unrealized_pl_mid")),
-            "open_pct": None if pct is None else ("+" if pct >= 0 else "") + str(pct),
-            "closed_ytd": _text(portfolio.get("realized_pl_ytd")), "largest": largest}
-
-
 def text_lines(run: str, mode: str, setup_line: Optional[str], decisions: Sequence[Dict[str, Any]],
                notes: Sequence[Dict[str, Any]], as_of: datetime.datetime) -> List[str]:
     """The tool's own plain text (the cards are cards.py's): one line per group, the action as its table code."""
@@ -605,7 +585,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.json:
         payload = {"run": args.run, "mode": mode, "enabled": playbook.enabled, "disclosure_acknowledged": acknowledged,
                    "setup_line": setup_line, "playbook": dataclasses.asdict(playbook), "decisions": decisions,
-                   "book": book_facts(source.document),
+                   "book": cards.book_facts(source.document),
                    "book_notes": note_rows,
                    "budget": {"chains_left": chains_left, "chains_used": plan.chains_used, "funded": list(plan.funded),
                               "skipped": list(plan.skipped), "cached": cached},

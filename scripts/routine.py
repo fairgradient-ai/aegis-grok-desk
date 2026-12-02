@@ -122,6 +122,7 @@ from aegis_desk import (  # noqa: E402
     alert_lint,
     alerts,
     calendar_events,
+    cards,
     desk_paths,
     heartbeat,
     market_clock,
@@ -146,6 +147,8 @@ DEFAULT_DESK_ROOT = "/workspace/aegis-desk"
 DESK_ROOT_HELP = ("desk directory (desk.toml, positions.csv, state/); default: %s, never the current directory; a desk "
                   "root inside this checkout, or the checkout itself, is refused. --offline runs and fixture runs must "
                   "pass it explicitly" % DEFAULT_DESK_ROOT)
+MANIFEST_PATH: Optional[str] = None
+"""The manifest this tool reads; ``None`` is this checkout's ``routines/manifest.toml`` (the test seam)."""
 CHECKOUT_RUN: Optional[Callable[[str, List[str]], Any]] = None
 """The ``run`` seam of ``check_grok_template.checkout_state``; ``None`` is git itself."""
 LOCK_FILE = ".routine.%s.lock"
@@ -258,8 +261,10 @@ def step_modules() -> Dict[str, Any]:
         import book
         import book_check
         import calendar_check
+        import compose
         import csv_recon
         import decision_calendar
+        import decisions
         import desk_doctor
         import dividend_source
         import eod_summary
@@ -272,7 +277,8 @@ def step_modules() -> Dict[str, Any]:
 
         STEP_MODULES.update({
             "assignment_watch": assignment_watch, "beta_refresh": beta_refresh, "book": book, "book_check": book_check,
-            "calendar_check": calendar_check, "csv_recon": csv_recon, "decision_calendar": decision_calendar,
+            "calendar_check": calendar_check, "compose": compose, "csv_recon": csv_recon,
+            "decision_calendar": decision_calendar, "decisions": decisions,
             "desk_doctor": desk_doctor, "dividend_source": dividend_source, "eod_summary": eod_summary,
             "expiry_checklist": expiry_checklist, "rules_sanity": rules_sanity,
             "scenario": scenario, "signal_journal": signal_journal, "trigger_levels": trigger_levels,
@@ -737,6 +743,9 @@ class Run:
         if self.routine.id in EARLY_CLOSE_QUIET_ROUTINES and market_clock.is_early_close(self.et_date, extra):
             self.early_close = True
             return self.quiet()
+        if self.slot in self.routine.early_close_skip and market_clock.is_early_close(self.et_date, extra):
+            self.early_close = True
+            return self.quiet()
         chain = self.routine.chain_for(self.slot)
         if any(routines.step_tool(step) == routines.BOOK_CHECK_TOOL for step in chain):
             self.next_run = next_run_utc(self.routine, self.et_date, self.slot, self.start, extra)
@@ -746,6 +755,8 @@ class Run:
             self.history_before = self.history_count()
         for step in chain:
             self.steps.append(self.run_one(step))
+        if self.routine.schema == routines.SCHEMA_VERSION_2:
+            return self.compose_cards()
         return self.compose()
 
     def quiet(self, code: int = contract.EXIT_QUIET) -> Tuple[int, Optional[str], alert_lint.LintResult,
@@ -824,6 +835,51 @@ class Run:
                                                            self.routine.id, as_of)
             return contract.EXIT_ERROR, withheld_text, result, withheld_document
         return self.exit_code(counted), text, result, document
+
+    def compose_cards(self) -> Tuple[int, Optional[str], alert_lint.LintResult, Dict[str, Any]]:
+        """Schema 2: the message is compose's, linted in the card mode against compose's emitted list. A failed
+        step writes its incident file and shows only as compose's degraded line; a compose step that printed no
+        envelope, or a message that fails the card lint, posts the layer-2 fallback (incident recorded)."""
+        for run in self.steps:
+            if run.failed:
+                self.step_incident(run)
+        counted = list(self.steps)
+        compose_run = self.steps[-1]
+        kind = (routines.step_tokens(compose_run.step)[1:2] or ["--plan"])[0].lstrip("-")
+        payload = (compose_run.envelope or {}).get("payload") if not compose_run.failed else None
+        if not isinstance(payload, dict) or not isinstance(payload.get("message"), str):
+            text = cards.layer2_message(kind, self.start)
+            return contract.EXIT_ERROR, text, alert_lint.check_recommendation(text, []), dict(EMPTY_EMITTED)
+        if payload.get("quiet") and self.routine.posts == routines.POSTS_2[1]:
+            return self.quiet(self.cards_exit_code(counted))
+        text = payload["message"].rstrip("\n")
+        emitted = [str(item) for item in payload.get("emitted") or ()]
+        if self.args.allow_dirty:
+            lines = text.split("\n")
+            text = "\n".join(lines[:1] + [DEVELOPMENT_LINE] + lines[1:])
+        result = alert_lint.check_recommendation(text, emitted)
+        document = dict(EMPTY_EMITTED, emitted_numbers=emitted)
+        if not result.ok:
+            codes = _codes(result)
+            self.write_incident("%s-message" % self.routine.id, "%s %s ET, the routine message was withheld"
+                                % (self.routine.id, self.slot),
+                                ["- finding codes: %s" % ", ".join(codes), "", "## findings", ""]
+                                + ["- %s" % problem for problem in _coded(result)]
+                                + ["", "The text is not copied here; the compose step copy holds it."])
+            fallback = cards.layer2_message(kind, self.start)
+            return contract.EXIT_ERROR, fallback, result, dict(EMPTY_EMITTED)
+        return self.cards_exit_code(counted), text, result, document
+
+    @staticmethod
+    def cards_exit_code(counted: Sequence[StepRun]) -> int:
+        """Schema 2: 1 a step failed; else 10 a step exited 10 (a decision needs you); else 20; else 0."""
+        if any(run.failed for run in counted):
+            return contract.EXIT_ERROR
+        if any(run.exit_code == contract.EXIT_FIRED for run in counted):
+            return contract.EXIT_FIRED
+        if any(run.exit_code == contract.EXIT_UNAVAILABLE for run in counted):
+            return contract.EXIT_UNAVAILABLE
+        return contract.EXIT_QUIET
 
     # ---- the heartbeat, the journal and the run record -----------------------------------------
 
@@ -982,7 +1038,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return contract.EXIT_QUIET
     start = args.now or state.utc_now()
     try:
-        manifest = routines.load_manifest()
+        manifest = routines.load_manifest(MANIFEST_PATH)
     except routines.ManifestError as exc:
         return fail(args, release, start, args.routine_id, "manifest_invalid", str(exc))
     routine = validate(parser, args, manifest)

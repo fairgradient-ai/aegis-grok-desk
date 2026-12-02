@@ -86,10 +86,11 @@ def order_shaped(text: str) -> List[str]:
 class ConstantsTest(unittest.TestCase):
     def test_step_tools_are_the_eight_chain_tools(self) -> None:
         # O4: no ack and no routine_audit in any chain; roadmap 2.10 adds beta_refresh and scenario.
-        self.assertEqual(("assignment_watch", "beta_refresh", "book", "book_check", "calendar_check", "csv_recon",
-                          "decision_calendar", "desk_doctor", "dividend_source", "eod_summary", "expiry_checklist",
-                          "rules_sanity", "scenario", "signal_journal", "trigger_levels",
-                          "weekly_review"), routines.STEP_TOOLS)
+        # Aegis Desk 2.1 step 4 adds decisions and compose (the schema-2 chains' last two steps).
+        self.assertEqual(("assignment_watch", "beta_refresh", "book", "book_check", "calendar_check", "compose",
+                          "csv_recon", "decision_calendar", "decisions", "desk_doctor", "dividend_source",
+                          "eod_summary", "expiry_checklist", "rules_sanity", "scenario", "signal_journal",
+                          "trigger_levels", "weekly_review"), routines.STEP_TOOLS)
         self.assertNotIn("ack", routines.STEP_TOOLS)
         self.assertNotIn("routine_audit", routines.STEP_TOOLS)
         for name in STRUCTURING_TOOLS:
@@ -101,8 +102,9 @@ class ConstantsTest(unittest.TestCase):
         for name in STRUCTURING_TOOLS:
             self.assertEqual(STRUCTURING_REFUSAL, routines.REFUSED_STEP_TOOLS[name])
         self.assertEqual([], order_shaped(STRUCTURING_REFUSAL))
-        self.assertEqual(frozenset({"book_check", "book", "csv_recon", "expiry_checklist", "assignment_watch",
-                                    "trigger_levels", "beta_refresh", "scenario", "dividend_source"}),
+        self.assertEqual(frozenset({"book_check", "book", "csv_recon", "decisions", "expiry_checklist",
+                                    "assignment_watch", "trigger_levels", "beta_refresh", "scenario",
+                                    "dividend_source"}),
                          routines.FIXTURE_SET_TOOLS)
         self.assertTrue(routines.FIXTURE_SET_TOOLS <= set(routines.STEP_TOOLS))
 
@@ -306,8 +308,12 @@ class StructuralRulesTest(unittest.TestCase):
         self.assertEqual((), routines.day_slots(manifest, "lean", TUESDAY))
 
     def test_schema_and_top_level_keys(self) -> None:
-        self.assert_refused(self.mutate("schema_version = 1\n", "schema_version = 2\n"), "schema_version must be 1")
-        self.assert_refused(self.mutate("schema_version = 1\n", ""), "schema_version must be 1")
+        # schema 2 refuses the schema-1 keys (tests/engine/test_schedule.py covers schema 2 itself)
+        self.assert_refused(self.mutate("schema_version = 1\n", "schema_version = 2\n"),
+                            "unknown top-level key 'profiles' (allowed: schema_version, routine)")
+        self.assert_refused(self.mutate("schema_version = 1\n", "schema_version = 3\n"),
+                            "schema_version must be one of 1, 2")
+        self.assert_refused(self.mutate("schema_version = 1\n", ""), "schema_version must be one of 1, 2")
         self.assert_refused(self.mutate("schema_version = 1\n", "schema_version = 1\nextra = 3\n"),
                             "unknown top-level key 'extra'")
         self.assert_refused("schema_version = 1\n[profiles.turbo]\ndescription = \"x\"\n",

@@ -576,9 +576,10 @@ def data_line(t: Text, decisions: Sequence[Mapping[str, Any]]) -> Optional[str]:
 
 def render(payload: Mapping[str, Any], numbers: Mapping[str, int], *, run: str, et_now: datetime.datetime,
            status_line: str, desk_state: str = "on", check_slot: Optional[str] = None,
-           max_lines: int = MAX_LINES) -> Tuple[str, List[str]]:
+           max_lines: int = MAX_LINES, lead: Sequence[str] = ()) -> Tuple[str, List[str]]:
     """``(text, emitted)`` of one Plan or check. ``numbers`` maps a trade id to its card number. A check with
-    nothing new still prints its header and status line: the caller decides whether a check posts."""
+    nothing new still prints its header and status line: the caller decides whether a check posts. ``lead`` lines
+    (the missed-run line, a degraded-input line) follow the header; their numbers are the caller's to record."""
     t = Text()
     if run == "check" and check_slot:
         t.n(check_slot)                          # the slot's clock in the header, from the manifest
@@ -593,7 +594,8 @@ def render(payload: Mapping[str, Any], numbers: Mapping[str, int], *, run: str, 
     book = payload.get("book") or {}
     expiry_today = any(_date(d.get("act_by")) == today for d in forced)
 
-    head = [header_line(run, check_slot, et_now, desk_state), book_line(t, book, len(cards), expiry_today)]
+    head = [header_line(run, check_slot, et_now, desk_state)] + list(lead) + [
+        book_line(t, book, len(cards), expiry_today)]
     if payload.get("setup_line"):
         head.append(payload["setup_line"])
     head.extend(book_note_lines(t, payload.get("book_notes") or (), book))
@@ -781,3 +783,164 @@ def fallback_message(kind: str, error_name: str, open_numbers: Sequence[int], *,
 
 def layer2_message(kind: str, utc_now: datetime.datetime) -> str:
     return LAYER2_TEXT % (KIND_WORD.get(kind, "PLAN"), utc_now.strftime("%H:%M"))
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Facts shared by the renderers
+
+
+def book_facts(document: Mapping[str, Any]) -> Dict[str, Any]:
+    """The book line's facts from a book document (``book --snapshot`` or the decisions tool's book): open P/L at
+    mid, its share of the cost of the groups with usable data, closed this year, the largest concentration."""
+    portfolio = document.get("portfolio") or {}
+    open_pl = _dec(portfolio.get("unrealized_pl_mid"))
+    cost = sum((abs(_dec(group.get("net_cost")) or Decimal(0)) for group in document.get("groups") or ()
+                if group.get("data_quality") == "ok"), Decimal(0))
+    pct = None
+    if open_pl is not None and cost:
+        pct = (open_pl / cost * 100).quantize(Decimal("0.01"))
+    shares = ((portfolio.get("concentration") or {}).get("by_underlying") or {})
+    largest = None
+    if shares:
+        symbol = max(sorted(shares), key=lambda key: _dec(shares[key]) or Decimal(0))
+        largest = {"symbol": symbol, "pct": str(shares[symbol])}
+    return {"open_pl": None if portfolio.get("unrealized_pl_mid") is None else str(portfolio["unrealized_pl_mid"]),
+            "open_pct": None if pct is None else ("+" if pct >= 0 else "") + str(pct),
+            "closed_ytd": None if portfolio.get("realized_pl_ytd") is None else str(portfolio["realized_pl_ytd"]),
+            "largest": largest}
+
+
+def levels_from_trigger_payload(payload: Mapping[str, Any]) -> Dict[Key, Level]:
+    """Tonight's broker-alert levels from ``trigger_levels --json``: every line with a level that can still fire
+    (resting-eligible or alert level), keyed by (trade id, rule id, underlying). The text is built here from the
+    level string, never copied from the sheet."""
+    out: Dict[Key, Level] = {}
+    for group in payload.get("groups") or ():
+        subject = group.get("underlying") or "?"
+        trade = group.get("trade_id") or group.get("group_id") or "?"
+        for line in group.get("lines") or ():
+            level = line.get("level")
+            if line.get("status") not in ("resting_eligible", "alert_level") or not isinstance(level, str):
+                continue
+            rule = line.get("rule_id") or "?"
+            what = "%s option" % subject if line.get("kind") in ("option_price", "spread_price") else subject
+            out[(trade, rule, subject)] = Level("%s at %s (your %s)" % (what, level, rule), level, True)
+    return out
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# The Close and the Weekly
+
+
+def open_card_line(t: Text, open_cards: Sequence[Mapping[str, Any]]) -> str:
+    """``Still open: #41 WMT covered call ROLL · did you do it? 41d · or 41s`` / ``Still open: none``."""
+    if not open_cards:
+        return "Still open: none"
+    first = open_cards[0]
+    text = "Still open: #%d %s" % (first["number"], first.get("title") or "")
+    if first.get("label"):
+        text += " " + first["label"]
+    text += "%sdid you do it? %dd%sor %ds" % (DOT, first["number"], DOT, first["number"])
+    if len(open_cards) > 1:
+        text += DOT + "also %s" % ", ".join("#%d" % card["number"] for card in open_cards[1:])
+    return fit(text, 200)
+
+
+def ran_today_line(ran: Sequence[Tuple[str, str]], missed: Sequence[str]) -> str:
+    """``Ran today: Plan 10:22 · 11:45 quiet · 14:15 quiet · none missed``. ``ran`` holds (label, words)."""
+    parts = ["%s %s" % (label, words) for label, words in ran]
+    parts.append("none missed" if not missed else "missed %s" % ", ".join(missed))
+    return "Ran today: " + DOT.join(parts)
+
+
+def render_close(*, et_now: datetime.datetime, book: Optional[Mapping[str, Any]],
+                 open_cards: Sequence[Mapping[str, Any]], diff: Optional[AlertDiff], ran: Sequence[Tuple[str, str]],
+                 missed: Sequence[str], status_line: str, lead: Optional[str] = None, desk_state: str = "on",
+                 notes: Sequence[str] = ()) -> Tuple[str, List[str]]:
+    """``(text, emitted)`` of the Close: header, P/L, still open, broker alerts, runs today, status line. ``book``
+    None (the snapshot failed) prints the degraded P/L line; ``diff`` None prints the not-refreshed alert line."""
+    t = Text()
+    for clock in _CLOCK_RE.findall(status_line + " " + " ".join("%s %s" % pair for pair in ran) + " " +
+                                   " ".join(missed)):
+        t.n(clock)
+    lines = [header_line("close", None, et_now, desk_state)]
+    if lead:
+        lines.append(lead)
+    if book is None:
+        lines.append("P/L not available this run (book failed)")
+    else:
+        text = "Open P/L %s" % t.money(book.get("open_pl"), signed=True) if book.get("open_pl") is not None \
+            else "Open P/L not available"
+        if book.get("open_pct") is not None:
+            text += " (%s %% of cost)" % t.n(book["open_pct"])
+        if book.get("closed_ytd") is not None:
+            text += DOT + "closed this year %s" % t.money(book["closed_ytd"], signed=True)
+        lines.append(text)
+    lines.append(open_card_line(t, open_cards))
+    if diff is None:
+        lines.append("Broker alerts: not refreshed tonight (your standing ones still apply)")
+    else:
+        lines.extend(alert_lines(t, diff))
+    lines.extend(notes)
+    lines.append(ran_today_line(ran, missed))
+    lines.append(status_line)
+    return "\n".join(lines), t.emitted
+
+
+def render_weekly(*, et_now: datetime.datetime, book: Optional[Mapping[str, Any]],
+                  open_cards: Sequence[Mapping[str, Any]], runs: Tuple[int, int], reconciled: Optional[bool],
+                  status_line: str, desk_state: str = "on") -> Tuple[str, List[str]]:
+    """``(text, emitted)`` of the Weekly: header, P/L, the week's runs, positions reconciled, open cards, status."""
+    t = Text()
+    for clock in _CLOCK_RE.findall(status_line):
+        t.n(clock)
+    lines = [header_line("weekly", None, et_now, desk_state)]
+    if book is not None and book.get("open_pl") is not None:
+        lines.append("Open P/L %s%sclosed this year %s" % (t.money(book["open_pl"], signed=True), DOT,
+                                                         t.money(book.get("closed_ytd"), signed=True)))
+    ran, expected = runs
+    lines.append("This week: %s of %s runs" % (t.n(ran), t.n(expected)))
+    if reconciled is None:
+        lines.append("Positions not reconciled this week (the check did not run)")
+    else:
+        lines.append("Positions reconciled with your file" if reconciled else
+                     "Positions: edits are waiting in your file (say \"positions check\")")
+    lines.append(open_card_line(t, open_cards))
+    lines.append(status_line)
+    return "\n".join(lines), t.emitted
+
+
+def missed_lead(t: Text, missed: Sequence[Tuple[str, datetime.datetime]]) -> Optional[str]:
+    """``Desk was off: 6 runs missed (Wed 14:15 to Thu Close)``; ``missed`` holds (name, ET instant) in order."""
+    if not missed:
+        return None
+    first, last = missed[0], missed[-1]
+    span = "%s %s" % (first[1].strftime("%a"), first[0]) if len(missed) == 1 else "%s %s to %s %s" % (
+        first[1].strftime("%a"), first[0], last[1].strftime("%a"), last[0])
+    for clock in _CLOCK_RE.findall(span):
+        t.n(clock)
+    return "Desk was off: %s run%s missed (%s)" % (t.n(len(missed)), "" if len(missed) == 1 else "s", span)
+
+
+def render_status(*, et_now: datetime.datetime, last_run: Optional[Tuple[str, str, str]],
+                  today: Sequence[Tuple[str, str]], week: Tuple[int, int], open_numbers: Sequence[int],
+                  status_line: str, desk_state: str = "on") -> Tuple[str, List[str]]:
+    """``(text, emitted)`` of the on-demand status block (``desk_status.py``). ``last_run`` is (name, started HH:MM,
+    posted | quiet); ``today`` holds (label, words) per slot in time order; ``week`` is (ran, expected)."""
+    t = Text()
+    for clock in _CLOCK_RE.findall(status_line + " " + " ".join("%s %s" % pair for pair in today) + " " +
+                                   (" ".join(last_run) if last_run else "")):
+        t.n(clock)
+    lines = [header_line("status", None, et_now, desk_state)]
+    if last_run is None:
+        lines.append("No run recorded yet.")
+    else:
+        lines.append("%s. Last run: %s (started %s, %s)." % ("Running" if desk_state == "on" else "Behind schedule",
+                                                           last_run[0], last_run[1], last_run[2]))
+    if today:
+        lines.append("Today: " + DOT.join("%s %s" % pair for pair in today))
+    ran, expected = week
+    cards_words = ", ".join("#%d" % number for number in open_numbers) or "none"
+    lines.append("This week: %s of %s runs%sopen cards: %s" % (t.n(ran), t.n(expected), DOT, cards_words))
+    lines.append(status_line)
+    return "\n".join(lines), t.emitted

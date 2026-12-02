@@ -127,14 +127,14 @@ class BudgetTest(ToolTest):
         with tempfile.TemporaryDirectory(prefix="aegis-routine-audit-") as tmp:
             path = os.path.join(tmp, "manifest.toml")
             with open(path, "w", encoding="utf-8") as handle:
-                handle.write("schema_version = 2\n")
+                handle.write("schema_version = 3\n")
             with mock.patch.object(tool, "manifest_file", return_value=path):
                 code, document = self.run_json("--budget")
                 text_code, out = self.run_text("--budget")
         self.assertEqual(1, code)
         self.assertEqual("error", document["status"])
         self.assertEqual("manifest_invalid", document["error"]["code"])
-        self.assertIn("schema_version must be 1 (found 2)", document["error"]["message"])
+        self.assertIn("schema_version must be one of 1, 2 (found 3)", document["error"]["message"])
         self.assertEqual(1, text_code)
         self.assertTrue(out.startswith("error: "), out)
 

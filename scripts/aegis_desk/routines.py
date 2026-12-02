@@ -85,21 +85,26 @@ import re
 from dataclasses import dataclass
 from typing import Any, Dict, FrozenSet, Iterable, List, Optional, Sequence, Set, Tuple
 
-from . import contract, desk_config, heartbeat, market_clock, state, toml_compat, version
+from . import alert_lint, contract, desk_config, heartbeat, market_clock, state, toml_compat, version
 
 MANIFEST_REL: str = "routines/manifest.toml"
 AUTOREVIEW_REL: str = "routines/autoreview.toml"
 SCHEMA_VERSION: int = 1
+SCHEMA_VERSION_2: int = 2
+SCHEMA_VERSIONS: Tuple[int, ...] = (SCHEMA_VERSION, SCHEMA_VERSION_2)
 DAYS: Tuple[str, ...] = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 """Day names in ``datetime.date.weekday()`` order."""
 WEEKDAYS: Tuple[str, ...] = DAYS[:5]
 POSTS: Tuple[str, ...] = ("always", "transitions", "fired")
-STEP_TOOLS: Tuple[str, ...] = ("assignment_watch", "beta_refresh", "book", "book_check", "calendar_check", "csv_recon",
-                               "decision_calendar", "desk_doctor", "dividend_source", "eod_summary", "expiry_checklist",
-                               "rules_sanity", "scenario", "signal_journal", "trigger_levels",
-    "weekly_review")
+POSTS_2: Tuple[str, ...] = ("always", "changes")
+"""Schema 2: ``always`` posts compose's message every run; ``changes`` posts it unless compose printed ``quiet``."""
+COMPOSE_TOOL: str = "compose"
+STEP_TOOLS: Tuple[str, ...] = ("assignment_watch", "beta_refresh", "book", "book_check", "calendar_check", "compose",
+                               "csv_recon", "decision_calendar", "decisions", "desk_doctor", "dividend_source",
+                               "eod_summary", "expiry_checklist", "rules_sanity", "scenario", "signal_journal",
+                               "trigger_levels", "weekly_review")
 """The tools a chain may run; ``routine.py`` imports exactly these (``STEP_MODULES``)."""
-FIXTURE_SET_TOOLS: FrozenSet[str] = frozenset({"book_check", "book", "csv_recon", "expiry_checklist",
+FIXTURE_SET_TOOLS: FrozenSet[str] = frozenset({"book_check", "book", "csv_recon", "decisions", "expiry_checklist",
                                                "assignment_watch", "trigger_levels", "beta_refresh", "scenario",
                                                "dividend_source"})
 """The step tools whose parser declares ``--fixture-set`` (``routine.py`` passes its own through to them)."""
@@ -146,6 +151,11 @@ ROUTINE_KEYS: Tuple[str, ...] = ("id", "owner", "stage", "profiles", "et", "days
                                  "slot_chain", "depends_on", "post", "posts", "quiet_rule", "approval_boundary",
                                  "prompt")
 OPTIONAL_ROUTINE_KEYS: Tuple[str, ...] = ("slot_chain", "depends_on")
+TOP_KEYS_2: Tuple[str, ...] = ("schema_version", "routine")
+ROUTINE_KEYS_2: Tuple[str, ...] = ("id", "owner", "et", "days", "trading_days_only", "chain", "depends_on",
+                                   "early_close_skip", "posts", "quiet_rule", "approval_boundary", "prompt")
+OPTIONAL_ROUTINE_KEYS_2: Tuple[str, ...] = ("depends_on", "early_close_skip")
+SCHEMA_2_PROFILE_WORDS: str = "schema 2: one schedule, whatever desk.toml's cadence profile says"
 DEPENDS_KEYS: Tuple[str, ...] = ("routine", "min_gap_min")
 AUTOREVIEW_TOP_KEYS: Tuple[str, ...] = ("schema_version", "limit_chars") + AUTOREVIEW_TABLES
 AGENT_STEM_RE = re.compile(r"^[a-z][a-z0-9-]*$")
@@ -193,6 +203,8 @@ class Routine:
     quiet_rule: str
     approval_boundary: str
     prompt: str
+    early_close_skip: Tuple[str, ...] = ()
+    schema: int = SCHEMA_VERSION
 
     def slots(self, profile: Optional[str] = None) -> Tuple[str, ...]:
         """The ``HH:MM`` slots of ``profile`` (``()`` when the routine is not in it), or the sorted union of every
@@ -404,18 +416,24 @@ class _Builder:
         self.problems: List[str] = []
         self.profiles: Dict[str, Profile] = {}
         self.seen_ids: List[str] = []
+        self.schema = 0
 
     def add(self, message: str) -> None:
         self.problems.append(message)
 
     def top(self) -> int:
-        for key in self.document:
-            if key not in TOP_KEYS:
-                self.add("unknown top-level key %r (allowed: %s)" % (key, ", ".join(TOP_KEYS)))
         schema = self.document.get("schema_version")
-        if not _is_int(schema) or schema != SCHEMA_VERSION:
-            self.add("schema_version must be %d (found %r)" % (SCHEMA_VERSION, schema))
-        return schema if _is_int(schema) else 0
+        allowed = TOP_KEYS_2 if schema == SCHEMA_VERSION_2 else TOP_KEYS
+        for key in self.document:
+            if key not in allowed:
+                self.add("unknown top-level key %r (allowed: %s)" % (key, ", ".join(allowed)))
+        if not _is_int(schema) or schema not in SCHEMA_VERSIONS:
+            self.add("schema_version must be one of %s (found %r)" % (", ".join(map(str, SCHEMA_VERSIONS)), schema))
+        self.schema = schema if _is_int(schema) else 0
+        if self.schema == SCHEMA_VERSION_2:
+            self.profiles = {name: Profile(name, SCHEMA_2_PROFILE_WORDS, False)
+                             for name in desk_config.CADENCE_PROFILES}
+        return self.schema
 
     def read_profiles(self) -> None:
         raw = self.document.get("profiles", {})
@@ -612,6 +630,87 @@ class _Builder:
                        depends_on=depends, post=tuple(post), posts=posts, quiet_rule=raw["quiet_rule"],
                        approval_boundary=raw["approval_boundary"], prompt=raw["prompt"])
 
+    def routine_2(self, index: int, raw: Any) -> Optional[Routine]:
+        """One schema-2 ``[[routine]]`` (module notes, "Schema 2"): one slot list, compose last, posts always or
+        changes; the routine is listed under every cadence profile with the same slots."""
+        if not isinstance(raw, dict):
+            self.add("routine #%d must be a [[routine]] table" % (index + 1))
+            return None
+        routine_id = raw.get("id")
+        label = "routine %s" % routine_id if isinstance(routine_id, str) and routine_id else "routine #%d" % (index + 1)
+        before = len(self.problems)
+        for key in raw:
+            if key not in ROUTINE_KEYS_2:
+                self.add("%s: unknown key %r (schema 2 keys: %s)" % (label, key, ", ".join(ROUTINE_KEYS_2)))
+        for key in ROUTINE_KEYS_2:
+            if key not in OPTIONAL_ROUTINE_KEYS_2 and key not in raw:
+                self.add("%s: missing key %r" % (label, key))
+        if "id" in raw:
+            if not isinstance(routine_id, str) or not heartbeat.ROUTINE_ID_RE.match(routine_id):
+                self.add("%s: routine id must match %s (found %r)" % (label, heartbeat.ROUTINE_ID_RE.pattern, routine_id))
+            elif routine_id in self.seen_ids:
+                self.add("duplicate routine id %r" % routine_id)
+            else:
+                self.seen_ids.append(routine_id)
+        owner = raw.get("owner")
+        if "owner" in raw and (not isinstance(owner, str) or not AGENT_STEM_RE.match(owner)):
+            self.add("%s: owner %r must be an agent file stem (agents/<owner>.md)" % (label, owner))
+        names = list(desk_config.CADENCE_PROFILES)
+        et = self.slot_lists(label, names, {name: raw.get("et") for name in names}) if "et" in raw else None
+        union = sorted({slot for slots in (et or {}).values() for slot in slots})
+        skip = raw.get("early_close_skip", [])
+        if not _string_list(skip) or len(set(skip)) != len(skip):
+            self.add("%s: early_close_skip must be a list of unique slots" % label)
+            skip = []
+        elif et is not None:
+            for slot in skip:
+                if slot not in union:
+                    self.add("%s: early_close_skip slot %r is not a slot of the routine" % (label, slot))
+        days = raw.get("days")
+        if "days" in raw:
+            if not _string_list(days) or not days:
+                self.add("%s: days must be a non-empty list of day names" % label)
+            else:
+                for day in days:
+                    if day not in DAYS:
+                        self.add("%s: day %r is not one of %s" % (label, day, ", ".join(DAYS)))
+                if len(set(days)) != len(days):
+                    self.add("%s: days must be unique" % label)
+        trading = raw.get("trading_days_only")
+        if "trading_days_only" in raw and not isinstance(trading, bool):
+            self.add("%s: trading_days_only must be true or false" % label)
+        chain = self.steps(label, "chain", raw.get("chain")) if "chain" in raw else None
+        if chain is not None:
+            tools = [step_tool(step) for step in chain]
+            if tools[-1] != COMPOSE_TOOL or tools.count(COMPOSE_TOOL) != 1:
+                self.add("%s: a schema-2 chain ends with its one compose step (compose prints the message)" % label)
+            if BOOK_CHECK_TOOL in tools:
+                self.add("%s: book_check is a schema-1 step; schema 2 posts compose's message only" % label)
+        depends: Optional[Dependency] = None
+        if "depends_on" in raw:
+            depends = self.dependency(label, raw["depends_on"])
+        posts = raw.get("posts")
+        if "posts" in raw and posts not in POSTS_2:
+            self.add("%s: posts %r is not one of %s" % (label, posts, ", ".join(POSTS_2)))
+        for key in ("quiet_rule", "approval_boundary"):
+            if key in raw and not _nonblank(raw[key]):
+                self.add("%s: %s must be a non-empty string" % (label, key))
+        if isinstance(routine_id, str) and "prompt" in raw and raw["prompt"] != PROMPT_TEMPLATE % routine_id:
+            self.add("%s: prompt must be exactly %r" % (label, PROMPT_TEMPLATE % routine_id))
+        if et is not None and _string_list(days) and any(day in WEEKDAYS for day in days):
+            low, high = (slot_minutes(bound) for bound in DELAY_WINDOW_ET)
+            for slot in union:
+                if low <= slot_minutes(slot) < high:
+                    self.add("%s: slot %s falls in the delay window %s-%s ET on a weekday (the session's first delayed "
+                             "quotes are not in yet)" % (label, slot, DELAY_WINDOW_ET[0], DELAY_WINDOW_ET[1]))
+        if len(self.problems) != before:
+            return None
+        return Routine(id=routine_id, owner=owner, stage=1, profiles=tuple(names), et=dict(et or {}),
+                       days=tuple(days), trading_days_only=trading, chain=chain or (), slot_chain={},
+                       depends_on=depends, post=(COMPOSE_TOOL,), posts=posts, quiet_rule=raw["quiet_rule"],
+                       approval_boundary=raw["approval_boundary"], prompt=raw["prompt"],
+                       early_close_skip=tuple(skip), schema=SCHEMA_VERSION_2)
+
     def dependency(self, label: str, raw: Any) -> Optional[Dependency]:
         if not isinstance(raw, dict):
             self.add("%s: depends_on must be a table {routine, min_gap_min}" % label)
@@ -678,14 +777,15 @@ def parse_manifest_text(text: str, path: str = "<text>", sha256: Optional[str] =
         raise ManifestError(path, ["not valid TOML: %s" % exc]) from None
     builder = _Builder(document)
     schema = builder.top()
-    builder.read_profiles()
+    if schema != SCHEMA_VERSION_2:
+        builder.read_profiles()
     raw_routines = document.get("routine", [])
     built: List[Routine] = []
     if not isinstance(raw_routines, list):
         builder.add("routine must be an array of [[routine]] tables")
     else:
         for index, raw in enumerate(raw_routines):
-            routine = builder.routine(index, raw)
+            routine = builder.routine_2(index, raw) if schema == SCHEMA_VERSION_2 else builder.routine(index, raw)
             if routine is not None:
                 built.append(routine)
     builder.dependencies(built)
@@ -970,3 +1070,175 @@ __all__ = [
     "step_tool",
     "timezone_offset_suspected",
 ]
+
+
+# --------------------------------------------------------------------------------------------
+# Schema 2: the certain slot, the status line, missed runs and the deadline gate
+# --------------------------------------------------------------------------------------------
+
+DEADMAN_GRACE_MIN: int = 45
+"""The documented worst scheduler delay (37 min) plus the run (8 min); the deadline then rounds up to the half hour."""
+DEADLINE_ROUND_MIN: int = 30
+DEADLINE_MIN_DELTA: float = 0.01
+"""``[desk] deadline_min_delta``: an expiring leg below this |delta| (and out of the money, Greeks ok) is not in play;
+0 restores the calendar-only rule."""
+SEARCH_DAYS: int = 14
+SLOT_NAMES: Dict[str, str] = {"plan": "Plan", "close": "Close", "weekly": "Weekly"}
+HEADER_RE = alert_lint.RECOMMENDATION_HEADER_RE
+STATUS_LINE_RE = alert_lint.RECOMMENDATION_STATUS_RE
+FALLBACK_HEADER_RE = alert_lint.RECOMMENDATION_FALLBACK_HEADER_RE
+FALLBACK_STATUS: str = alert_lint.RECOMMENDATION_FALLBACK_STATUS
+
+
+@dataclass(frozen=True)
+class CertainSlot:
+    routine_id: str
+    scheduled_et: str
+    scheduled_utc: datetime.datetime
+
+    @property
+    def name(self) -> str:
+        """``Plan``, ``Close``, ``Weekly``; a check is named by its slot: ``11:45 check``."""
+        return SLOT_NAMES.get(self.routine_id) or "%s %s" % (self.scheduled_et, self.routine_id)
+
+
+def slots_on(manifest: Manifest, et_date: datetime.date,
+             extra_holidays: market_clock.ExtraHolidays = ()) -> Tuple[Slot, ...]:
+    """Every slot that runs a step on ``et_date``: schema 2 has one schedule, and a slot in ``early_close_skip``
+    runs no step on an early-close day."""
+    day = _as_date(et_date)
+    early = market_clock.is_early_close(day, extra_holidays)
+    ordered: List[Tuple[int, int, Slot]] = []
+    for order, routine in enumerate(manifest.routines):
+        if not routine.runs_on(day, extra_holidays):
+            continue
+        for slot in routine.slots():
+            if early and slot in routine.early_close_skip:
+                continue
+            ordered.append((slot_minutes(slot), order, Slot(routine.id, slot, slot_instant(day, slot))))
+    return tuple(item[2] for item in sorted(ordered, key=lambda item: (item[0], item[1])))
+
+
+def is_certain(manifest: Manifest, routine_id: str, deadline_today: bool, heartbeat_on: bool) -> bool:
+    """A slot is certain to post when its routine posts ``always``, or it posts ``changes`` and today is a deadline
+    day (compose never prints quiet then) or the check heartbeat is on."""
+    routine = manifest.by_id(routine_id)
+    if routine is None:
+        return False
+    return routine.posts == "always" or deadline_today or heartbeat_on
+
+
+def next_certain_slot(manifest: Manifest, now: datetime.datetime, deadline_today: bool, heartbeat_on: bool = False,
+                      extra_holidays: market_clock.ExtraHolidays = ()) -> Optional[CertainSlot]:
+    """The first slot after ``now`` whose run is certain to post, walking the trading calendar up to
+    :data:`SEARCH_DAYS` days. ``deadline_today`` holds for ``now``'s ET date only."""
+    instant = _instant(now, "now")
+    today = market_clock.to_et(instant).date()
+    for offset in range(SEARCH_DAYS + 1):
+        day = today + datetime.timedelta(days=offset)
+        for slot in slots_on(manifest, day, extra_holidays):
+            if slot.scheduled_utc <= instant:
+                continue
+            if is_certain(manifest, slot.routine_id, deadline_today and day == today, heartbeat_on):
+                return CertainSlot(slot.routine_id, slot.scheduled_et, slot.scheduled_utc)
+    return None
+
+
+def deadman_et(slot_utc: datetime.datetime) -> datetime.datetime:
+    """The status line's "no message by" time in ET: the slot plus :data:`DEADMAN_GRACE_MIN`, rounded up to the half
+    hour (10:15 -> 11:00, 11:45 -> 12:30, 16:40 -> 17:30)."""
+    late = market_clock.to_et(slot_utc) + datetime.timedelta(minutes=DEADMAN_GRACE_MIN)
+    over = (late.minute % DEADLINE_ROUND_MIN) or 0
+    if over or late.second or late.microsecond:
+        late += datetime.timedelta(minutes=DEADLINE_ROUND_MIN - over)
+    return late.replace(second=0, microsecond=0)
+
+
+def quiet_checks(manifest: Manifest, now: datetime.datetime, deadline_today: bool, heartbeat_on: bool = False,
+                 extra_holidays: market_clock.ExtraHolidays = ()) -> Tuple[str, ...]:
+    """Today's later slots that may stay quiet (``posts = "changes"`` and not certain), in time order."""
+    instant = _instant(now, "now")
+    today = market_clock.to_et(instant).date()
+    out = []
+    for slot in slots_on(manifest, today, extra_holidays):
+        if slot.scheduled_utc > instant and not is_certain(manifest, slot.routine_id, deadline_today, heartbeat_on):
+            out.append(slot.scheduled_et)
+    return tuple(out)
+
+
+def status_line(manifest: Manifest, now: datetime.datetime, deadline_today: bool, heartbeat_on: bool = False,
+                extra_holidays: market_clock.ExtraHolidays = (), suffix: Sequence[str] = ()) -> str:
+    """The last line of every message: ``[Quiet checks 11:45, 14:15 · | Deadline day · ]Next certain: Close · no
+    message by Tue 17:30 ET means stopped``; :data:`FALLBACK_STATUS` when no certain slot is found."""
+    from . import cards  # the line's shape lives with the renderer
+
+    certain = next_certain_slot(manifest, now, deadline_today, heartbeat_on, extra_holidays)
+    if certain is None:
+        return FALLBACK_STATUS
+    prefix: List[str] = []
+    if deadline_today:
+        prefix.append("Deadline day")
+    else:
+        quiet = quiet_checks(manifest, now, deadline_today, heartbeat_on, extra_holidays)
+        if quiet:
+            prefix.append("Quiet check%s %s" % ("s" if len(quiet) > 1 else "", ", ".join(quiet)))
+    return cards.status_line(certain.name, deadman_et(certain.scheduled_utc), prefix=prefix, suffix=suffix)
+
+
+def missed_slots(manifest: Manifest, history_records: Iterable[Any], since: datetime.datetime,
+                 now: datetime.datetime, extra_holidays: market_clock.ExtraHolidays = ()) -> Tuple[Slot, ...]:
+    """The slots after ``since`` and at least :data:`MISSED_AFTER_MIN` minutes before ``now`` that have no run
+    record, expanded from the schedule over the trading calendar (never from the wall clock alone)."""
+    start = _instant(since, "since")
+    end = _instant(now, "now")
+    seen: Set[Tuple[str, datetime.date, str]] = set()
+    for record in history_records:
+        if not isinstance(record, dict):
+            continue
+        try:
+            run_utc = contract.parse_utc_instant(record.get("run_utc"), "run_utc")
+        except ValueError:
+            continue
+        parsed = _record_start(record, market_clock.to_et(run_utc).date())
+        if parsed is not None:
+            seen.add((parsed[0], market_clock.to_et(run_utc).date(), parsed[1]))
+    out: List[Slot] = []
+    day = market_clock.to_et(start).date()
+    last = market_clock.to_et(end).date()
+    while day <= last:
+        for slot in slots_on(manifest, day, extra_holidays):
+            if slot.scheduled_utc <= start:
+                continue
+            if end < slot.scheduled_utc + datetime.timedelta(minutes=MISSED_AFTER_MIN):
+                continue
+            if (slot.routine_id, day, slot.scheduled_et) not in seen:
+                out.append(slot)
+        day += datetime.timedelta(days=1)
+    return tuple(out)
+
+
+def leg_in_play(leg: Any, min_delta: float = DEADLINE_MIN_DELTA) -> bool:
+    """An expiring leg that could still do something at the close, from one book --snapshot leg. Anything unknown
+    (itm null because the stock quote is stale, no Greeks, Greeks not "ok", no delta, or a quarantined group) counts
+    as in play: the gate can only remove a leg the model is sure about."""
+    if not isinstance(leg, dict):
+        return True
+    if leg.get("itm") is None or leg.get("itm") or leg.get("near_boundary") or leg.get("quarantined"):
+        return True
+    greeks = leg.get("greeks")
+    if leg.get("greeks_quality") != "ok" or not isinstance(greeks, dict) or greeks.get("delta") is None:
+        return True
+    return abs(float(greeks["delta"])) >= min_delta
+
+
+def deadline_day(hard_act_by_legs: Iterable[Any], dividend_tier_short_calls: int, earlier_run_said_deadline: bool,
+                 snapshot_ok: bool, min_delta: float = DEADLINE_MIN_DELTA) -> bool:
+    """hard_act_by_legs: the snapshot legs whose last trading day is today or within expiry_force_days.
+    dividend_tier_short_calls: short calls in assignment_watch's dividend tier on an ex-dividend eve. Sticky for the
+    ET day (``earlier_run_said_deadline``); legs with no usable snapshot make it a deadline day."""
+    if earlier_run_said_deadline or dividend_tier_short_calls > 0:
+        return True
+    legs = list(hard_act_by_legs)
+    if legs and not snapshot_ok:
+        return True
+    return any(leg_in_play(leg, min_delta) for leg in legs)
