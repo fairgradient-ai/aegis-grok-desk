@@ -63,6 +63,11 @@ SETUP_LINE = ("Recommendations are switched on in your criteria but the disclosu
               "say 'recommend on'")
 SETUP_TEXT = "setup: the playbook is enabled in structuring.toml, its disclosure is not acknowledged in desk.toml"
 REPRICE_SPOT_MOVE = Decimal("0.02")
+HELD_FIELDS = ("occ", "right", "strike", "expiration", "contracts", "close_side", "mid", "bid", "ask", "as_of",
+               "symbol")
+SPOT_FIELDS = ("symbol", "mid", "as_of", "grade")
+PAYOFF_FIELDS = ("max_profit", "breakeven")
+ALERT_STEP = Decimal("0.01")
 NEEDS_YOU = frozenset(rec.ACTIONS) - {"ON_TRACK", "CHECK_DATA", "UNPRICED"}
 DECISION_SHAPE = {
     "trade_id": "string", "group_id": "string", "underlying": "string | null", "structure": "string | null",
@@ -74,6 +79,15 @@ DECISION_SHAPE = {
     "walk_away": "{net, words, moves_with} | null (from your criteria; ROLL only)", "thin": "boolean | null",
     "act_by": "YYYY-MM-DD | null (the expiry of the leg at risk)", "worst_grade": "A-F | empty",
     "trading_days_left": "integer | null",
+    "card": {"legs": [{"occ": "string | null", "underlying": "string", "instrument_type": "option | stock",
+                       "right": "CALL | PUT | null", "strike": "string | null", "expiry": "YYYY-MM-DD | null",
+                       "open_quantity": "string (signed)", "fresh_bid": "string | null", "fresh_ask": "string | null",
+                       "itm": "boolean | null"}],
+             "spot": "string | null", "spot_grade": "A-F | null", "spot_et": "HH:MM | null",
+             "max_profit": "string | null (the group's, from the book)",
+             "roll": "{held, new, net_total, quotes_et, before{max_profit, breakeven}, after{...}} | null (ROLL)",
+             "roll_counts": "{passed, total} | null (when rolls were checked)", "quotes_et": "HH:MM | null",
+             "alert": "{symbol, level, direction, words, ask} | null (HOLD: the short strike 0.01 beyond)"},
 }
 OUTPUT: Dict[str, Any] = {
     "run": " | ".join(RUN_KINDS),
@@ -84,6 +98,8 @@ OUTPUT: Dict[str, Any] = {
                  "no_roll_fallback": "hold | close", "exit_signal_action": "close | decide",
                  "max_ideas_per_day": "integer", "watchlist": ["symbol"]},
     "decisions": [DECISION_SHAPE],
+    "book": {"open_pl": "string | null (unrealized at mid)", "open_pct": "signed string | null (of the cost of "
+             "the groups with usable data)", "closed_ytd": "string | null", "largest": "{symbol, pct} | null"},
     "book_notes": [{"rule_id": "string", "exit_signal": "boolean", "new": "boolean", "post": "boolean"}],
     "budget": {"chains_left": "integer", "chains_used": "integer", "funded": ["trade id"], "skipped": ["trade id"],
                "cached": ["trade id (served from today's day cache)"]},
@@ -278,12 +294,14 @@ def run_roll_analysis(args: Any, trade_id: str) -> Optional[Dict[str, Any]]:
 def slim(envelope: Mapping[str, Any]) -> Dict[str, Any]:
     """The part of a roll envelope the decision and the card read, kept in the day cache."""
     payload = envelope["payload"]
-    keep = {key: payload.get(key) for key in ("verdict", "cause", "reason", "best")}
+    keep = {key: payload.get(key) for key in ("verdict", "cause", "reason", "best", "passed", "failed", "unpriced",
+                                              "contracts")}
     best = payload.get("best")
     keep["candidates"] = [candidate for candidate in payload.get("candidates") or () if candidate.get("id") == best]
-    for key in ("held", "spot"):
+    for key, fields in (("held", HELD_FIELDS), ("spot", SPOT_FIELDS), ("before", PAYOFF_FIELDS),
+                        ("after", PAYOFF_FIELDS)):
         if isinstance(payload.get(key), dict):
-            keep[key] = {k: payload[key].get(k) for k in ("occ", "right", "strike", "mid", "bid", "symbol")}
+            keep[key] = {k: payload[key].get(k) for k in fields}
     return {"payload": keep}
 
 
@@ -319,6 +337,121 @@ def _criteria_mapping(criteria: structuring_config.StructuringConfig, name: str)
     if name == "roll" and getattr(section, "roll_test", None) is not None:
         out["roll_test"] = section.roll_test
     return out
+
+
+LEG_FIELDS = ("occ", "underlying", "instrument_type", "right", "strike", "expiry", "open_quantity", "fresh_bid",
+              "fresh_ask", "itm")
+
+
+def _text(value: Any) -> Optional[str]:
+    return None if value is None else str(value)
+
+
+def _et_clock(stamp: Any) -> Optional[str]:
+    """``HH:MM`` in ET of an ISO-8601 instant as a tool printed it (``2026-11-03T19:31:12+00:00`` or with a space)."""
+    if not stamp:
+        return None
+    try:
+        instant = datetime.datetime.fromisoformat(str(stamp).replace(" ", "T").replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if instant.tzinfo is None:
+        return None
+    return market_clock.to_et(instant).strftime("%H:%M")
+
+
+def group_legs(document: Mapping[str, Any], group_id: str) -> List[Dict[str, Any]]:
+    return [{key: _text(leg.get(key)) if key not in ("itm",) else leg.get(key) for key in LEG_FIELDS}
+            for leg in document.get("legs") or () if leg.get("group_id") == group_id and leg.get("status") == "open"
+            and _dec(leg.get("open_quantity")) not in (None, Decimal(0))]
+
+
+def roll_card(entry: Optional[Mapping[str, Any]], underlying: Optional[str]) -> Tuple[Optional[Dict[str, Any]],
+                                                                                    Optional[Dict[str, Any]]]:
+    """``(roll, counts)`` for the card from a slimmed roll envelope: the held and the new leg in the book's leg
+    shape, the net total, the before / after payoff figures, and how many rolls passed of how many checked."""
+    payload = (entry or {}).get("payload") or {}
+    counts = None
+    if isinstance(payload.get("passed"), int):
+        total = sum(payload.get(key) or 0 for key in ("passed", "failed", "unpriced"))
+        counts = {"passed": payload["passed"], "total": total}
+    held = payload.get("held") or {}
+    candidate = next(iter(payload.get("candidates") or ()), None)
+    if not held or not candidate:
+        return None, counts
+    contracts = _dec(held.get("contracts")) or Decimal(0)
+    sign = -1 if held.get("close_side") == "ask" else 1
+    quantity = str(sign * contracts)
+    old = {"occ": held.get("occ"), "underlying": underlying, "instrument_type": "option", "right": held.get("right"),
+           "strike": _text(held.get("strike")), "expiry": held.get("expiration"), "open_quantity": quantity}
+    legs = [leg for leg in candidate.get("legs") or () if isinstance(leg, dict)]
+    new = None
+    if legs:
+        last = legs[-1]
+        new = {"occ": last.get("occ"), "underlying": underlying, "instrument_type": "option",
+               "right": last.get("right"), "strike": _text(last.get("strike")),
+               "expiry": last.get("expiration") or candidate.get("expiration"), "open_quantity": quantity}
+    net_total = candidate.get("net_credit_total") or candidate.get("net_debit_total")
+    if candidate.get("net_debit_total") and not candidate.get("net_credit_total"):
+        net_total = "-" + str(candidate["net_debit_total"]).lstrip("-")
+    roll = {"held": old, "new": new, "net_total": _text(net_total),
+            "quotes_et": _et_clock(held.get("as_of") or (legs[-1].get("as_of") if legs else None)),
+            "before": dict(payload.get("before") or {}),
+            "after": dict(candidate.get("after") or payload.get("after") or {})}
+    roll["after"] = {key: _text(roll["after"].get(key)) for key in PAYOFF_FIELDS}
+    roll["before"] = {key: _text(roll["before"].get(key)) for key in PAYOFF_FIELDS}
+    return roll, counts
+
+
+def hold_alert(legs: Sequence[Mapping[str, Any]], structure: str) -> Optional[Dict[str, Any]]:
+    """The one broker alert a HOLD card names: the short strike 0.01 beyond, the side it would be called or put."""
+    shorts = [leg for leg in legs if leg.get("instrument_type") == "option" and (_dec(leg.get("open_quantity")) or 0) < 0
+              and _dec(leg.get("strike")) is not None]
+    if not shorts:
+        return None
+    leg = min(shorts, key=lambda item: item.get("expiry") or "")
+    strike = _dec(leg["strike"])
+    call = str(leg.get("right") or "").upper().startswith("C")
+    level = strike + ALERT_STEP if call else strike - ALERT_STEP
+    return {"symbol": leg.get("underlying"), "level": "%.2f" % level, "direction": "or above" if call else "or below",
+            "words": "your short strike", "ask": _text(leg.get("fresh_ask"))}
+
+
+def card_facts(item: GroupInput, document: Mapping[str, Any], action: str, entry: Optional[Mapping[str, Any]]
+               ) -> Dict[str, Any]:
+    """The facts one card prints, every number a string the book or the roll tool printed (cards.py does no
+    arithmetic beyond formatting)."""
+    legs = group_legs(document, item.group_id)
+    group = next((g for g in document.get("groups") or () if g.get("group_id") == item.group_id), {}) or {}
+    quote = (document.get("underlyings") or {}).get(item.underlying or "", {}) or {}
+    roll, counts = roll_card(entry, item.underlying)
+    as_of = next((leg.get("as_of") for leg in document.get("legs") or () if leg.get("group_id") == item.group_id
+                  and leg.get("as_of")), None)
+    return {"legs": legs, "spot": _text(quote.get("mark_mid")), "spot_grade": quote.get("quote_grade"),
+            "spot_et": _et_clock(quote.get("as_of")), "max_profit": _text(group.get("max_profit")),
+            "roll": roll if action == "ROLL" else None, "roll_counts": counts,
+            "quotes_et": (roll or {}).get("quotes_et") or _et_clock(as_of),
+            "alert": hold_alert(legs, item.facts.structure) if action == "HOLD" else None}
+
+
+def book_facts(document: Mapping[str, Any]) -> Dict[str, Any]:
+    """The book line: open P/L at mid, its share of the cost of the groups with usable data, closed this year, and
+    the largest single-underlying concentration."""
+    portfolio = document.get("portfolio") or {}
+    open_pl = _dec(portfolio.get("unrealized_pl_mid"))
+    cost = sum((abs(_dec(group.get("net_cost")) or Decimal(0)) for group in document.get("groups") or ()
+                if group.get("data_quality") == "ok"), Decimal(0))
+    pct = None
+    if open_pl is not None and cost:
+        pct = (open_pl / cost * 100).quantize(Decimal("0.01"))
+    shares = ((portfolio.get("concentration") or {}).get("by_underlying") or {})
+    largest = None
+    if shares:
+        symbol = max(sorted(shares), key=lambda key: _dec(shares[key]) or Decimal(0))
+        largest = {"symbol": symbol, "pct": str(shares[symbol])}
+    return {"open_pl": _text(portfolio.get("unrealized_pl_mid")),
+            "open_pct": None if pct is None else ("+" if pct >= 0 else "") + str(pct),
+            "closed_ytd": _text(portfolio.get("realized_pl_ytd")), "largest": largest}
 
 
 def text_lines(run: str, mode: str, setup_line: Optional[str], decisions: Sequence[Dict[str, Any]],
@@ -438,7 +571,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             "roll_reason": (roll.reason_words or None) if roll is not None else None,
             "priced_utc": (entry or {}).get("priced_utc"), "walk_away": limit, "thin": is_thin,
             "act_by": item.act_by, "worst_grade": item.facts.worst_grade,
-            "trading_days_left": item.facts.trading_days_left})
+            "trading_days_left": item.facts.trading_days_left,
+            "card": card_facts(item, source.document, decision.action, entry)})
     order = {"forced": 0, "needs": 1, "other": 2}
     decisions.sort(key=lambda d: (order["forced" if d["forced"] else "needs" if d["action"] in NEEDS_YOU else "other"],
                                   d["act_by"] or "~", d["trade_id"]))
@@ -471,6 +605,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.json:
         payload = {"run": args.run, "mode": mode, "enabled": playbook.enabled, "disclosure_acknowledged": acknowledged,
                    "setup_line": setup_line, "playbook": dataclasses.asdict(playbook), "decisions": decisions,
+                   "book": book_facts(source.document),
                    "book_notes": note_rows,
                    "budget": {"chains_left": chains_left, "chains_used": plan.chains_used, "funded": list(plan.funded),
                               "skipped": list(plan.skipped), "cached": cached},

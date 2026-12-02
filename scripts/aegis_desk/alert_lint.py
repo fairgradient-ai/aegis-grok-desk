@@ -820,6 +820,107 @@ def check(text: str, emitted: Iterable[str], *, rule_ids: Optional[Iterable[str]
     return LintResult(not findings, [finding.message for finding in findings], findings, checked)
 
 
+# --------------------------------------------------------------------------------------------
+# Recommendation mode (Aegis Desk 2.x cards)
+# --------------------------------------------------------------------------------------------
+
+RECOMMENDATION_HEADER_RE = re.compile(r"^AEGIS (PLAN|CHECK [0-9]{2}:[0-9]{2}|CLOSE|WEEKLY|STATUS) \u00b7 .+ \u00b7 "
+                                      r"[0-9]{2}:[0-9]{2} ET \u00b7 Desk (on|late|degraded)$")
+"""The first line of every card message (``cards.py``)."""
+RECOMMENDATION_STATUS_RE = re.compile(r"^(?:.+ \u00b7 )?Next certain: [^\u00b7]+ \u00b7 no message by "
+                                      r"(Mon|Tue|Wed|Thu|Fri|Sat|Sun) [0-9]{2}:[0-9]{2} ET means stopped"
+                                      r"(?: \u00b7 .+)?$")
+"""The status line: the next message that is certain to come, with its weekday, so an old line reads as old."""
+RECOMMENDATION_FALLBACK_HEADER_RE = re.compile(r"^AEGIS (PLAN|CHECK(?: [0-9]{2}:[0-9]{2})?|CLOSE|WEEKLY|STATUS) \u00b7 "
+                                               r"Desk degraded \u00b7 [0-9]{2}:[0-9]{2} UTC$")
+RECOMMENDATION_FALLBACK_STATUS: str = 'Next certain: unknown \u00b7 say "status"'
+RECOMMENDATION_CLOSING_LINE: str = "You place every trade yourself."
+"""The one closing line a Plan carries; the status line stands right before it."""
+_CARD_REF_RE = re.compile(r"#[0-9]{1,6}\b|\b[0-9]{1,6}[dscura]\b")
+_MONTHS: Tuple[str, ...] = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+_MONTH_DAY_RE = re.compile(r"\b(" + "|".join(_MONTHS) + r") ([0-9]{1,2})(?:, ([0-9]{4}))?\b")
+"""A card's date (``Nov 20``, ``Mar 19, 2027``): whitelisted like an ISO date when the day exists."""
+
+
+def _month_day_spans(text: str) -> List[Tuple[int, int, str]]:
+    spans = []
+    for match in _MONTH_DAY_RE.finditer(text):
+        try:
+            datetime.date(int(match.group(3) or 2000), _MONTHS.index(match.group(1)) + 1, int(match.group(2)))
+        except ValueError:
+            continue
+        spans.append((match.start(), match.end(), "date"))
+    return spans
+
+
+CODE_STRUCTURE: str = "message_shape"
+RECOMMENDATION_FORBIDDEN_LANGUAGE: Tuple[ForbiddenPhrase, ...] = tuple(
+    entry for entry in FORBIDDEN_LANGUAGE
+    if entry.category in ("order-kind", "order-field")) + tuple(
+    entry for entry in STRUCTURING_FORBIDDEN_LANGUAGE if entry.code in ("SL08", "SL09", "SL10", "SL13", "SL15",
+                                                                     "SL18", "SL22")) + (
+    _phrase("RL01", "claim", r"\bwill\s+(?:profit|make\s+money|earn|gain|win)\b", "will profit"),
+    _phrase("RL02", "claim", r"\b(?:no|zero|without)\s+downside\b", "no downside"),
+)
+"""What a card may never say: order kinds and order-ticket fields, promises, probability, return and valuation claims
+and urgency. Action words (roll, close, buy back, sell, let assign), legs, deadlines and the word recommend are
+allowed: they are what a recommendation is."""
+
+
+def check_recommendation(text: str, emitted: Iterable[str], *, rule_ids: Optional[Iterable[str]] = None) -> LintResult:
+    """Lint a card message (recommendation mode). Every number outside the whitelist (ISO dates and card dates ``Nov 20``,
+    HH:MM ET or UTC clocks, rule ids, trade ids, card numbers ``#41`` and reply codes ``41d``) must be an emitted string; the text is
+    printable ASCII plus the separator `` \u00b7 ``; the language table above is refused; the first line is the card
+    header and the last line (or the one before the closing line) the status line, or the degraded pair."""
+    findings: List[Finding] = []
+    if not isinstance(text, str) or not text.strip():
+        finding = Finding(CODE_EMPTY, 0, 0, "the message is empty")
+        return LintResult(False, [finding.message], [finding], 0)
+    for index, char in enumerate(text):
+        if (" " <= char <= "~") or char == "\n":
+            continue
+        if char == MIDDLE_DOT and text[index - 1:index] == " " and text[index + 1:index + 2] == " ":
+            continue
+        line, column = _position(text, index)
+        findings.append(Finding(CODE_NON_ASCII, line, column, "line %d, column %d: character U+%04X is outside the card "
+                                "alphabet (printable ASCII and the spaced middle dot)" % (line, column, ord(char))))
+    spans = whitelist_spans(text, list(rule_ids) if rule_ids is not None else None)
+    spans = sorted(spans + [(m.start(), m.end(), "card") for m in _CARD_REF_RE.finditer(text)]
+                   + _month_day_spans(text))
+    allowed = _normalise_emitted(emitted)
+    checked = 0
+    for token in numeric_tokens(text):
+        if _covered(token, spans):
+            continue
+        checked += 1
+        if token.text not in allowed:
+            findings.append(Finding(CODE_NUMBER, token.line, token.column, "line %d, column %d: number %s is not in "
+                                    "the emitted list" % (token.line, token.column, token.text)))
+    reported: Set[Tuple[int, str]] = set()
+    for entry in RECOMMENDATION_FORBIDDEN_LANGUAGE:
+        for match in entry.pattern.finditer(text):
+            key = (match.start(), entry.category)
+            if key in reported:
+                continue
+            reported.add(key)
+            line, column = _position(text, match.start())
+            code = CODE_ORDER_FIELD if entry.category == "order-field" else CODE_FORBIDDEN
+            findings.append(Finding(code, line, column, "line %d, column %d: forbidden language (%s, %s)"
+                                    % (line, column, entry.category, entry.code)))
+    lines = [line for line in text.split("\n") if line.strip()]
+    first = lines[0] if lines else ""
+    status = lines[-1] if lines else ""
+    if status == RECOMMENDATION_CLOSING_LINE and len(lines) > 1:
+        status = lines[-2]
+    regular = RECOMMENDATION_HEADER_RE.match(first) and RECOMMENDATION_STATUS_RE.match(status)
+    fallback = RECOMMENDATION_FALLBACK_HEADER_RE.match(first) and status == RECOMMENDATION_FALLBACK_STATUS
+    if not (regular or fallback):
+        findings.append(Finding(CODE_STRUCTURE, 0, 0, "a card message opens with the AEGIS header and ends with the "
+                                "status line naming the next certain message and its weekday"))
+    findings.sort(key=lambda f: (f.line, f.column))
+    return LintResult(not findings, [finding.message for finding in findings], findings, checked)
+
+
 EMITTED_DOCUMENT_KEYS: Tuple[str, ...] = ("emitted_numbers", "rule_ids", "identifiers", "clocks", "as_of")
 """The keys of an emitted document (``emitted_numbers`` required; the others select strict mode)."""
 EMITTED_DOCUMENT_OPTIONAL_KEYS: Tuple[str, ...] = ("footer",)
@@ -932,6 +1033,13 @@ __all__ = [
     "STRUCTURING_LEG_RES",
     "STRUCTURING_LEG_START_RE",
     "check",
+    "check_recommendation",
+    "RECOMMENDATION_CLOSING_LINE",
+    "RECOMMENDATION_FALLBACK_HEADER_RE",
+    "RECOMMENDATION_FALLBACK_STATUS",
+    "RECOMMENDATION_FORBIDDEN_LANGUAGE",
+    "RECOMMENDATION_HEADER_RE",
+    "RECOMMENDATION_STATUS_RE",
     "footer_clock",
     "footer_line",
     "load_emitted",

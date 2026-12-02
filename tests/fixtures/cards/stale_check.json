@@ -1,0 +1,216 @@
+{
+ "as_of": "2026-11-03T19:50:00+00:00",
+ "book": {
+  "closed_ytd": "425.00",
+  "largest": {
+   "pct": "None",
+   "symbol": "NVDA"
+  },
+  "open_pct": null,
+  "open_pl": null
+ },
+ "book_notes": [],
+ "budget": {
+  "cached": [],
+  "chains_left": 4,
+  "chains_used": 0,
+  "funded": [],
+  "skipped": []
+ },
+ "decisions": [
+  {
+   "act_by": null,
+   "action": "CHECK_DATA",
+   "card": {
+    "alert": null,
+    "legs": [
+     {
+      "expiry": null,
+      "fresh_ask": null,
+      "fresh_bid": null,
+      "instrument_type": "equity",
+      "itm": null,
+      "occ": null,
+      "open_quantity": "200",
+      "right": null,
+      "strike": null,
+      "underlying": "WMT"
+     },
+     {
+      "expiry": "2026-11-20",
+      "fresh_ask": null,
+      "fresh_bid": null,
+      "instrument_type": "option",
+      "itm": null,
+      "occ": "WMT261120C00105000",
+      "open_quantity": "-2",
+      "right": "CALL",
+      "strike": "105.000",
+      "underlying": "WMT"
+     }
+    ],
+    "max_profit": "1984.00",
+    "quotes_et": "13:50",
+    "roll": null,
+    "roll_counts": null,
+    "spot": null,
+    "spot_et": "13:50",
+    "spot_grade": "F"
+   },
+   "cause": "not_requested",
+   "forced": false,
+   "group_id": "AG-20261020-01",
+   "priced_utc": null,
+   "reason": "quotes_unusable",
+   "retryable": true,
+   "roll": null,
+   "roll_reason": null,
+   "roll_status": "not_priced",
+   "rule_ids": [
+    "DTE21"
+   ],
+   "structure": "covered_call",
+   "thin": null,
+   "trade_id": "AG-20261020-01",
+   "trading_days_left": 13,
+   "underlying": "WMT",
+   "walk_away": null,
+   "worst_grade": "F"
+  },
+  {
+   "act_by": null,
+   "action": "CHECK_DATA",
+   "card": {
+    "alert": null,
+    "legs": [
+     {
+      "expiry": null,
+      "fresh_ask": null,
+      "fresh_bid": null,
+      "instrument_type": "equity",
+      "itm": null,
+      "occ": null,
+      "open_quantity": "200",
+      "right": null,
+      "strike": null,
+      "underlying": "NVDA"
+     },
+     {
+      "expiry": "2026-11-20",
+      "fresh_ask": null,
+      "fresh_bid": null,
+      "instrument_type": "option",
+      "itm": null,
+      "occ": "NVDA261120C00150000",
+      "open_quantity": "-2",
+      "right": "CALL",
+      "strike": "150.000",
+      "underlying": "NVDA"
+     }
+    ],
+    "max_profit": "2370.00",
+    "quotes_et": "13:50",
+    "roll": null,
+    "roll_counts": null,
+    "spot": null,
+    "spot_et": "13:50",
+    "spot_grade": "F"
+   },
+   "cause": "not_requested",
+   "forced": false,
+   "group_id": "AG-20261022-02",
+   "priced_utc": null,
+   "reason": "quotes_unusable",
+   "retryable": true,
+   "roll": null,
+   "roll_reason": null,
+   "roll_status": "not_priced",
+   "rule_ids": [
+    "DTE21"
+   ],
+   "structure": "covered_call",
+   "thin": null,
+   "trade_id": "AG-20261022-02",
+   "trading_days_left": 13,
+   "underlying": "NVDA",
+   "walk_away": null,
+   "worst_grade": "F"
+  },
+  {
+   "act_by": null,
+   "action": "CHECK_DATA",
+   "card": {
+    "alert": null,
+    "legs": [
+     {
+      "expiry": null,
+      "fresh_ask": null,
+      "fresh_bid": null,
+      "instrument_type": "etf",
+      "itm": null,
+      "occ": null,
+      "open_quantity": "100",
+      "right": null,
+      "strike": null,
+      "underlying": "SPY"
+     },
+     {
+      "expiry": "2026-12-18",
+      "fresh_ask": null,
+      "fresh_bid": null,
+      "instrument_type": "option",
+      "itm": null,
+      "occ": "SPY261218P00620000",
+      "open_quantity": "1",
+      "right": "PUT",
+      "strike": "620.000",
+      "underlying": "SPY"
+     }
+    ],
+    "max_profit": null,
+    "quotes_et": "13:50",
+    "roll": null,
+    "roll_counts": null,
+    "spot": null,
+    "spot_et": "13:50",
+    "spot_grade": "F"
+   },
+   "cause": "not_requested",
+   "forced": false,
+   "group_id": "AG-20261028-03",
+   "priced_utc": null,
+   "reason": "quotes_unusable",
+   "retryable": true,
+   "roll": null,
+   "roll_reason": null,
+   "roll_status": "not_priced",
+   "rule_ids": [],
+   "structure": "protective_put",
+   "thin": null,
+   "trade_id": "AG-20261028-03",
+   "trading_days_left": 32,
+   "underlying": "SPY",
+   "walk_away": null,
+   "worst_grade": "F"
+  }
+ ],
+ "disclosure_acknowledged": true,
+ "enabled": true,
+ "exit_code": 20,
+ "mode": "recommend",
+ "playbook": {
+  "enabled": true,
+  "exit_signal_action": "close",
+  "expiry_force_days": 1,
+  "max_ideas_per_day": 2,
+  "min_quote_grade": "C",
+  "no_roll_fallback": "hold",
+  "watchlist": []
+ },
+ "rulebook": {
+  "sha256": "cc09859c896e22f84402ce8b686d0f79ec920b503b647754232247668b8bc5fe",
+  "version": "1.0.0"
+ },
+ "run": "check",
+ "setup_line": null
+}
