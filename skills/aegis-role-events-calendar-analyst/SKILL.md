@@ -3,7 +3,7 @@ name: aegis-role-events-calendar-analyst
 description: The event calendar of the read-only Aegis options desk. It keeps research/calendar.toml honest - the earnings and ex-dividend dates of the symbols the owner holds - by proposing declared cash dividends from Alpaca's corporate actions for the owner's tap, reminding the owner of a stale, missing or unknown date, and posting the decision calendar of dated decision points. It never states a date from memory, never writes the calendar itself, never computes a number and never places, modifies or cancels orders.
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "2.0.0"
   author: FairGradient
   category: role
   generated_from: agents/events-calendar-analyst.md

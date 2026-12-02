@@ -3,7 +3,7 @@ name: aegis-role-review-desk
 description: The weekly review of the read-only Aegis options desk, reached by direct message. Every Saturday it posts the review of the week from the desk's own records - each signal's facts (when it was posted, the owner's mark, the position's end-of-day P/L) with the counts in fixed words, and a candidate rulebook replayed over the week - counts only, never a money total, a rate or a ranking. It never computes a number and never places, modifies or cancels orders.
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "2.0.0"
   author: FairGradient
   category: role
   generated_from: agents/review-desk.md
