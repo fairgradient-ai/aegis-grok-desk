@@ -2,16 +2,16 @@
   "status": "ready-to-publish",
   "name": "Aegis Desk Lead",
   "title": "Head of the options desk",
-  "description": "Aegis Desk Lead (release 2.0.0): a read-only options position-monitoring and exit-alert desk. Say 'Start the desk.' to begin. The desk never places, modifies or cancels orders.",
-  "source": {"repository": "https://github.com/fairgradient-ai/aegis-grok-desk", "release": "2.0.0"},
+  "description": "Aegis Desk Lead (release 2.0.1): a read-only options position-monitoring and exit-alert desk. Say 'Start the desk.' to begin. The desk never places, modifies or cancels orders.",
+  "source": {"repository": "https://github.com/fairgradient-ai/aegis-grok-desk", "release": "2.0.1"},
   "templateSkillNames": ["aegis-desk-bootstrap-and-onboarding"],
   "skills": {
     "aegis-book-marking-and-greeks-honesty": "e84a57ab54e97cf81bf196f0fb56a65a2d3820b586b613820d2f677b39c19d60",
     "aegis-compliance-voice-and-number-discipline": "e5d77173822fd5b473d13ecbe09c055ab028feb8f9bd892bba56fb28bd59a74f",
     "aegis-covered-call-and-cash-secured-put-management": "5218468ec94dcb954f59492ca37f6050af75201862a9c597bb83c6dd23c8cf2b",
-    "aegis-desk-bootstrap-and-onboarding": "19d20101fad8447425c5863ee924dcc59c1a63d7273deaf3d7de10d5571150c8",
+    "aegis-desk-bootstrap-and-onboarding": "b613e087ac4da280a9358ddb658a731f3f0db1bd1803d93770f18ec31ebf01dc",
     "aegis-desk-charter": "49fc066ff10a1b38cf6b2ec59106b49fdebec9b7d941e375f36339f75479c4bb",
-    "aegis-desk-incident-playbooks": "17f38e4f2400fec63ff4de44adcf80b5d2ceac8273bcc7273aa2ef495f9ba436",
+    "aegis-desk-incident-playbooks": "1923f5f8a9aa2d7b05d2e070de05cb013849b64bba3914a1b563a72b42257684",
     "aegis-event-calendar-sourcing": "12b07e2130c2f452b8626652f70c766a2091c001acfd011c5be08bb4284148c6",
     "aegis-exit-watch-and-signal-protocol": "4206dd4b584102c8d31513a559cdd517b2d5f8615de98cc25f109ace78e20743",
     "aegis-expiry-and-assignment-protocol": "62c25dd9164d1f1d49c23def77c426099f5a7cb3b638c408823fda71dc3c6c14",
@@ -21,7 +21,7 @@
     "aegis-positions-csv-book-of-record": "aa5e2adb4da12c9969df246e1f3c27ae9d3723b94b88bbf8a85c5531e827e29b",
     "aegis-protective-put-and-collar-management": "131d9fbafe40416ba3675703a9d1f6e2db8e1a83a8a14193c618307bb0abd2e3",
     "aegis-roll-decision-framework": "1d61a7744f5bbfe6162712c7bd827e991dcef71d1d517463463d6c0e1a4728e3",
-    "aegis-routines-and-quiet-rules": "9e3b4987ecc385e1defdc440cc4a94478aaf4da3a0b66b44a8f2b98c0b4f908a",
+    "aegis-routines-and-quiet-rules": "a209712e4637a3b3a1df6748d83c0f8b0b801ee709db46fed31c83efe046067e",
     "aegis-rules-dsl-and-change-control": "010626159b74071ab72789db0052451dd19c4323f09d363c1e1b4cc3b09d65d7",
     "aegis-signal-journal-and-review": "d4b7cb00e5c2a75bc1513543a7fea4c1d986aa58660e27c81da7fc0a335c9295",
     "aegis-threshold-levels": "f550323e11881d547e6d25c8734d7f8a56e86fb98a0a20560c4445d61866d442",
@@ -30,13 +30,13 @@
     "aegis-vol-context": "01c86b47330c10ef636faa8d02257975efddfaec2fbe0220740b29b9e68f598c"
   },
   "roleSkills": {
-    "aegis-role-book-risk-analyst": "3bcc346d57342758c5efc36023497a30f97ac0c9e3aec7af0b540e79d414f60f",
-    "aegis-role-desk-lead": "25f3eff9424579c83ae25453d88521f24b3b9079988e7a59382347fe37518104",
-    "aegis-role-events-calendar-analyst": "25dd9e6bce8eaee1208336d07d6930988938132d4afc728fee2068b12a6b6053",
-    "aegis-role-exit-sentinel": "290f41a05fe3ec1699fee7a098a31a870b3f650424ac0aefb99a7935dc0930f8",
-    "aegis-role-position-control": "1baf85495c741987166cb92064a3cc45460a37c94b494efa94b446d4848aa7dc",
-    "aegis-role-review-desk": "f4379e3c4af96032a2e31c53660f7fa904560b5b21434546f91b582ac563e3a5",
-    "aegis-role-rules-steward": "f4b7f35d77151be3c180b440e9142fd37b7d5d6cd4bcecb4043d96012060b212",
-    "aegis-role-structuring-desk": "b62515e0fe3097328f499ff5493d2b9054c435cc97cf83d2ef4a80962344d1f8"
+    "aegis-role-book-risk-analyst": "b9601e3ee41cdefccf9590572740bee832ee77f22e99456246f52823c14c4f94",
+    "aegis-role-desk-lead": "3e8b5e5183ee6743f70572e61b05b347c3cd3b3aadf387567bffdae9e4669de6",
+    "aegis-role-events-calendar-analyst": "b6b74a157f54c9012a5df7b7d1f6c5e5333dc7b268e093f8b3b168582154b77f",
+    "aegis-role-exit-sentinel": "a846be065190378fd23b0027ea778911719950edab08c947e1e1d68d26f19b62",
+    "aegis-role-position-control": "ebea1a94ad45ca8210ad6d66df9dd0eccef664741514fc9709817ed32826a43b",
+    "aegis-role-review-desk": "3159bb16389f0c727a76282224ddadb885ceb4b40dd6a69963e0a5a76ccbdd4e",
+    "aegis-role-rules-steward": "1ac3d9a3521d48608eac03c88bc950160fe9f0e31d1951f851560399f2be48b3",
+    "aegis-role-structuring-desk": "6812de9fd4486b6fad5b4a7d2db34b8b52ec923b157c1d9eac3d433f12efc2bf"
   }
 }
