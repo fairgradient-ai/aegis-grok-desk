@@ -39,6 +39,7 @@ MAX_CARD_LINES = 7
 MAX_LINE_CHARS = 110
 DOT = " · "
 CLOSING_LINE = "You place every trade yourself."
+FIRST_ALERTS_HEAD = "Broker alerts to set (your first Close, so every level is listed):"
 RUN_TITLES = {"plan": "PLAN", "close": "CLOSE", "weekly": "WEEKLY", "status": "STATUS"}
 KIND_WORD = {"plan": "PLAN", "check": "CHECK", "close": "CLOSE", "weekly": "WEEKLY", "status": "STATUS"}
 ACTION_LABELS = {"ROLL": "ROLL", "CLOSE": "CLOSE", "LET_ASSIGN": "LET ASSIGN", "LET_EXERCISE": "LET EXERCISE",
@@ -699,6 +700,7 @@ class AlertDiff(NamedTuple):
     changed: List[Tuple[Level, Level]]
     removed: List[Tuple[Level, str]]             # (level, the proven cause in words)
     standing: Dict[Key, Level]                   # written into tonight's Close record
+    first: bool = False                          # no standing set yet: tonight lists every level as new
 
 
 def alert_diff(previous: Optional[Mapping[Key, Level]], tonight: Mapping[Key, Level],
@@ -708,6 +710,7 @@ def alert_diff(previous: Optional[Mapping[Key, Level]], tonight: Mapping[Key, Le
     closed_legs: leg -> cause words, for legs closed or rolled in the saved positions.csv since that record.
     retired_rules: (trade id, rule id) no longer adopted. files_ok False: no Remove line tonight. A level missing
     from tonight's list for any other reason (out of the near window, crossed, unknown) stays standing."""
+    previous_missing = previous is None
     previous = dict(previous or {})
     new = [lv for k, lv in tonight.items() if k not in previous]
     changed = [(previous[k], lv) for k, lv in tonight.items() if k in previous and previous[k].level != lv.level]
@@ -724,12 +727,13 @@ def alert_diff(previous: Optional[Mapping[Key, Level]], tonight: Mapping[Key, Le
         else:
             standing[k] = lv
     standing.update(tonight)
-    return AlertDiff(new, changed, removed, standing)
+    return AlertDiff(new, changed, removed, standing, previous_missing)
 
 
 def alert_lines(t: Text, diff: AlertDiff) -> List[str]:
-    """``New broker alerts: ...`` with its Remove and changed lines, or ``Broker alerts: no change (3 standing; say
-    "alerts")``. The level texts are trigger_levels' own, so their numbers are recorded as emitted."""
+    """``New broker alerts:`` and one level per line under it (the first Close: :data:`FIRST_ALERTS_HEAD`), with
+    its Remove and changed lines, or ``Broker alerts: no change (3 standing; say "alerts")``.
+    The level texts are trigger_levels' own, so their numbers are recorded as emitted."""
     unchanged = len(diff.standing) - len(diff.new) - len(diff.changed)
     if not (diff.new or diff.changed or diff.removed):
         return ["Broker alerts: no change (%s standing; say \"alerts\")" % t.n(len(diff.standing))]
@@ -738,10 +742,11 @@ def alert_lines(t: Text, diff: AlertDiff) -> List[str]:
             [lv for lv, _cause in diff.removed] + [before for before, _after in diff.changed]:
         for token in _numbers_in(level.text):
             t.n(token)
-    if diff.new:
-        lines.append("New broker alerts: " + DOT.join(level.text for level in diff.new))
+    if diff.first and diff.new:
+        lines.append(FIRST_ALERTS_HEAD)
     else:
-        lines.append("Broker alerts:")
+        lines.append("New broker alerts:" if diff.new else "Broker alerts:")
+    lines.extend("   " + level.text for level in diff.new)
     for before, after in diff.changed:
         lines.append("   Change: %s, was %s" % (after.text, before.level))
     for level, cause in diff.removed:

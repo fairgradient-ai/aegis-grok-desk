@@ -15,11 +15,13 @@ Reads the schema-2 routine manifest, the heartbeat history (``state/heartbeat/hi
     Next certain: Close · no message by Wed 17:30 ET means stopped
 
 The state word is "Desk late" when a slot of this week has no run record 45 minutes after it
-(``routines.missed_slots``: counted from the schedule, never from the wall clock alone), else "Desk on". The status
-line is the same function every message ends with (``routines.status_line``); the deadline day is the one compose
-recorded today in ``state/recs/day.json``. Writes nothing; makes no network request. Exit codes: 0, or 20 when a run
-was missed this week; 1 when the manifest cannot be read. ``--json`` payload: as ``--schema`` describes. The desk
-never places, modifies or cancels orders.
+(``routines.missed_slots``: counted from the schedule, never from the wall clock alone), else "Desk on". Slots before
+the desk's first schema-2 run are never missed and are left out of the day (a desk updated in the afternoon is not
+late for that morning). Prose is laid out in Markdown (``aegis_desk.present``); ``--json`` keeps the plain text.
+The status line is the same function every message ends with (``routines.status_line``); the deadline day is the
+one compose recorded today in ``state/recs/day.json``. Writes nothing; makes no network request. Exit codes: 0, or
+20 when a run was missed this week; 1 when the manifest cannot be read. ``--json`` payload: as ``--schema``
+describes. The desk never places, modifies or cancels orders.
 """
 
 from __future__ import annotations
@@ -33,7 +35,7 @@ import sys  # noqa: E402
 from typing import Any, Dict, List, Optional, Sequence, Tuple  # noqa: E402
 
 import compose  # noqa: E402
-from aegis_desk import cards, desk_paths, market_clock, routines, state  # noqa: E402
+from aegis_desk import cards, desk_paths, market_clock, present, routines, state  # noqa: E402
 from aegis_desk.version import release_version  # noqa: E402
 
 TOOL = "desk_status"
@@ -79,7 +81,8 @@ def status(desk_root: str, now: datetime.datetime) -> Dict[str, Any]:
     day = compose.read_state(paths, "day.json")
     deadline = day.get("et_date") == today.isoformat() and bool(day.get("deadline_day"))
     week_start = today - datetime.timedelta(days=today.weekday())
-    since = market_clock.from_et(datetime.datetime.combine(week_start, datetime.time(0, 0)))
+    started = runs[0][0] if runs else now
+    since = max(market_clock.from_et(datetime.datetime.combine(week_start, datetime.time(0, 0))), started)
     missed = routines.missed_slots(schedule, records, since, now)
     done = {(record.get("routine_id"), market_clock.to_et(when).date(), record.get("scheduled_et")): (when, record)
             for when, record in runs}
@@ -88,6 +91,8 @@ def status(desk_root: str, now: datetime.datetime) -> Dict[str, Any]:
     shown: List[Tuple[str, str]] = []
     first_next = True
     for slot in routines.slots_on(schedule, today):
+        if slot.scheduled_utc < started and (slot.routine_id, today, slot.scheduled_et) not in done:
+            continue                             # before the desk's first run: not a slot it could miss
         name = routines.CertainSlot(slot.routine_id, slot.scheduled_et, slot.scheduled_utc).name
         found = done.get((slot.routine_id, today, slot.scheduled_et))
         if found is not None:
@@ -110,7 +115,7 @@ def status(desk_root: str, now: datetime.datetime) -> Dict[str, Any]:
         shown.append((label, text))
     expected = sum(1 for offset in range(7) for slot in routines.slots_on(schedule, week_start
                                                                         + datetime.timedelta(days=offset))
-                   if slot.scheduled_utc <= now)
+                   if started <= slot.scheduled_utc <= now)
     ran_week = sum(1 for key in done if week_start <= key[1] <= today)
     last = None
     if runs:
@@ -157,7 +162,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(contract.json_dumps(contract.envelope(TOOL, version, payload, generated_at=now,
                                                     status=contract.status_for(code) if code else contract.STATUS_OK)))
     else:
-        print(payload["message"])
+        print(present.markdown(payload["message"]))
     return code
 
 

@@ -2,7 +2,23 @@
 
 ## Unreleased
 
-Release 2.0.0 (prepared; breaking: one Bot and four routines replace eight Bots and fifteen routines).
+Release 2.0.1 (prepared): the messages look like the approved mockup.
+
+- **Messages laid out for the chat** (`aegis_desk/present.py`): the Plan, checks, the Close, the Weekly and the
+  status block print in Markdown. The header and each card's title are bold with the action as a tag (`ROLL`), the
+  open P/L is a heading, each card's lines are a list with a Buy row and a Sell row, the replies are codes
+  (`41d`), and the status line stands apart at the end. Only the layout changes: the lint still checks the plain
+  text, and a layout that would change any number posts the plain text instead. `--json` keeps the plain text.
+- **Broker alerts one per line, grouped by stock.** The first Close says it lists every level ("your first Close");
+  later Closes list only new, changed and removed levels.
+- **No false "missed" on the first day.** Slots before the desk's first 2.0 run are never missed, so a desk updated
+  in the afternoon is not "Desk late" for that morning, and a message never counts its own run as missed (a Close
+  run by hand at 18:02 no longer says "missed 16:40").
+- **The Desk Lead never posts a routine message in a code block**, also when you ask for a run by hand.
+
+## 2.0.0 (2026-12-02)
+
+Breaking: one Bot and four routines replace eight Bots and fifteen routines.
 
 - **One Bot, four messages a day.** The Desk Lead runs `plan` (10:15 ET), `check` (11:45 and 14:15 ET, only news),
   `close` (16:40 ET) and `weekly` (Saturday 10:00 ET) from `routines/manifest-v2.toml` (schema 2, 21 runs a week).

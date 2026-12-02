@@ -219,7 +219,33 @@ class Run:
         if since is None:
             return []
         own = [slot for slot in routines.missed_slots(self.schedule, self.records, since, self.now)]
-        return [slot for slot in own if slot.scheduled_utc < self.now]
+        return [slot for slot in own if slot.scheduled_utc < self.now and not self.is_this_run(slot)]
+
+    def is_this_run(self, slot: routines.Slot) -> bool:
+        """The slot this compose run serves (its routine's latest slot today at or before now): recorded only after
+        the message posts, so never missed by its own message, even when run late by hand."""
+        routine = self.schedule.by_id(self.kind)
+        if routine is None or slot.routine_id != self.kind:
+            return False
+        if market_clock.to_et(slot.scheduled_utc).date() != self.et_date:
+            return False
+        clock = self.et_now.strftime("%H:%M")
+        earlier = [item for item in routine.slots() if item <= clock]
+        return bool(earlier) and slot.scheduled_et == earlier[-1]
+
+    def since_today(self) -> datetime.datetime:
+        """Midnight ET today, or the desk's first schema-2 run when later (now, before any run): the slots before it
+        are not missed (the routines did not exist yet)."""
+        midnight = market_clock.from_et(datetime.datetime.combine(self.et_date, datetime.time(0, 0)))
+        runs = []
+        for record in self.records:
+            if record.get("routine_id") not in self.ids:
+                continue
+            try:
+                runs.append(contract.parse_utc_instant(record.get("run_utc"), "run_utc"))
+            except ValueError:
+                continue
+        return max(midnight, min(runs) if runs else self.now)
 
     def save(self, name: str, document: Mapping[str, Any]) -> None:
         state.atomic_write_json(recs_path(self.paths, name), dict(document))
@@ -342,8 +368,9 @@ def compose_close(run: Run) -> Tuple[str, List[str], bool, bool, List[routines.S
     if levels is not None:
         diff = cards.alert_diff(previous, cards.levels_from_trigger_payload(levels), {}, frozenset(), True)
     status = routines.status_line(run.schedule, run.now, False)
-    midnight = market_clock.from_et(datetime.datetime.combine(run.et_date, datetime.time(0, 0)))
-    today_missed = [slot.scheduled_et for slot in routines.missed_slots(run.schedule, run.records, midnight, run.now)]
+    today_missed = [slot.scheduled_et for slot in routines.missed_slots(run.schedule, run.records,
+                                                                         run.since_today(), run.now)
+                    if not run.is_this_run(slot)]
     text, emitted = cards.render_close(
         et_now=run.et_now, book=None if snapshot is None else cards.book_facts(snapshot),
         open_cards=open_cards(run.open_state), diff=diff, replies=replies_today(run), ran=ran_today(run.records, run.et_date, run.ids),

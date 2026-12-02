@@ -1189,7 +1189,7 @@ Payload (`--json` envelope key `payload`):
 - `incidents`: `["incidents/<stamp>-... .md written by this run"]`
 - `lateness_min`: `"integer (heartbeat.lateness of the slot; 0 before it)"`
 - `lint`: `{"numbers_checked": "integer", "ok": "boolean (the composed message's lint)", "problems": ["string"]}`
-- `message`: `"string | null: the text the Bot posts, exactly as printed in prose"`
+- `message`: `"string | null: the linted text; prose prints it as the Bot posts it (a schema-2 routine's message laid out in Markdown by aegis_desk.present, the same lines and numbers)"`
 - `message_sha256`: `"sha256 hex of the printed message | null (quiet)"`
 - `next_run_utc`: `"ISO-8601 UTC | null: the --next-run-utc book_check received (null without a book_check step)"`
 - `parts`: `[{"exit_code": "the step's", "kind": "strict | text | unavailable", "step": "slug", "tool": "string", "withheld": "boolean"}]`

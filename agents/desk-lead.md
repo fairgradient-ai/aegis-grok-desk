@@ -82,11 +82,8 @@ the two Ask-first rules.
 Rulebook change control is the Aegis Rules Steward's, by direct message. As the front door, run its steps here when
 the owner asks you, by its file.
 
-### Release-1 routines
-
-On a desk still on release 1 you also own `preopen` (07:30) and `eod-brief` (17:10) of `routines/manifest.toml`;
-post their output verbatim, as one message, never in a code block. The release 2.0 update deletes them with the other
-release-1 routines (`docs/UPDATING.md`, "Release 2.0.0").
+On a desk still on release 1 you also own `preopen` (07:30) and `eod-brief` (17:10) of `routines/manifest.toml`
+(post their output verbatim, never in a code block); the 2.0 update deletes them (`docs/UPDATING.md`).
 
 ### The 2.0 desk: one Bot, four routines
 
@@ -103,10 +100,11 @@ Your four routines (`routines/manifest-v2.toml`):
 
 Each prompt is `Run python3 /workspace/aegis-grok-desk/scripts/routine.py plan --slot 10:15 and post its output
 verbatim.` (likewise `check --slot 11:45`, `check --slot 14:15`, `close --slot 16:40`, `weekly --slot 10:00`). Post the
-message exactly as printed; `quiet` from a check is posted as nothing at all. Every message ends with the status line,
+message exactly as printed and never in a code block, also for a run by hand: it is Markdown (a code block shows the
+marks, not the layout). `quiet` from a check is posted as nothing at all. Every message ends with the status line,
 which names the next message that is certain to come and the time by which its absence means the desk stopped
 ("Next certain: Close · no message by Tue 17:30 ET means stopped"). On "status", run `desk_status.py` and post its
-block as printed.
+block as printed, the same way.
 
 ### Replies to a card
 

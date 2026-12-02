@@ -126,6 +126,7 @@ from aegis_desk import (  # noqa: E402
     desk_paths,
     heartbeat,
     market_clock,
+    present,
     routines,
     signals,
     state,
@@ -212,7 +213,8 @@ OUTPUT: Dict[str, Any] = {
     "closed_day": "boolean (no step: the routine does not run on this ET date)",
     "early_close": "boolean (no step: final-call on an early-close day)",
     "quiet": "boolean (nothing to post: the output is the word quiet)",
-    "message": "string | null: the text the Bot posts, exactly as printed in prose",
+    "message": "string | null: the linted text; prose prints it as the Bot posts it (a schema-2 routine's message "
+               "laid out in Markdown by aegis_desk.present, the same lines and numbers)",
     "parts": [{"tool": "string", "step": "slug", "kind": "%s | %s | %s" % (KIND_STRICT, KIND_TEXT, KIND_UNAVAILABLE),
                "exit_code": "the step's", "withheld": "boolean"}],
     "steps": [STEP_OUTPUT],
@@ -1084,7 +1086,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                                      source=source, delay_min=delay, generated_at=start, status=status)
         print(contract.json_dumps(envelope))
     elif text is not None:
-        print(text)
+        print(present.markdown(text) if manifest.schema_version == 2 else text)
     else:
         print(DEVELOPMENT_LINE + "\n" + QUIET_LINE if args.allow_dirty else QUIET_LINE)
     return code
