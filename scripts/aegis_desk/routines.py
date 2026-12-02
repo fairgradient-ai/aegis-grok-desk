@@ -894,10 +894,26 @@ def load_autoreview(path: Optional[str] = None) -> Autoreview:
     return parse_autoreview_text(text, path, digest)
 
 
+def companion_ids(manifest: Manifest) -> Tuple[str, ...]:
+    """The routine ids of the schema-2 schedule beside a schema-1 manifest (``manifest-v2.toml`` in the same
+    directory), so the Allow rule names the one Bot's routines while the release-1 routines still ship."""
+    if manifest.schema_version != SCHEMA_VERSION or not manifest.path or manifest.path.startswith("<"):
+        return ()
+    path = os.path.join(os.path.dirname(manifest.path), os.path.basename(MANIFEST_V2_REL))
+    if not os.path.isfile(path):
+        return ()
+    return tuple(rid for rid in load_manifest(path).routine_ids if rid not in manifest.routine_ids)
+
+
+def allow_ids(manifest: Manifest) -> Tuple[str, ...]:
+    """The ids the Allow rule names: the manifest's, then its companion schedule's."""
+    return tuple(manifest.routine_ids) + companion_ids(manifest)
+
+
 def rules_text(manifest: Manifest, autoreview: Autoreview) -> Dict[str, str]:
     """The three Auto-review texts, rendered: ``{allow, ask_first_writes, ask_first_owner_authority}``."""
     return {
-        "allow": autoreview.allow_template.replace(ROUTINE_IDS_PLACEHOLDER, ", ".join(manifest.routine_ids)),
+        "allow": autoreview.allow_template.replace(ROUTINE_IDS_PLACEHOLDER, ", ".join(allow_ids(manifest))),
         "ask_first_writes": autoreview.ask_first_writes,
         "ask_first_owner_authority": autoreview.ask_first_owner_authority,
     }
@@ -911,7 +927,7 @@ def rules_text_problems(manifest: Manifest, autoreview: Autoreview) -> List[str]
         if len(texts[key]) > autoreview.limit_chars:
             problems.append("[%s] renders to %d characters (limit %d)" % (table_name, len(texts[key]),
                                                                         autoreview.limit_chars))
-    for routine_id in manifest.routine_ids:
+    for routine_id in allow_ids(manifest):
         if not re.search(r"(?<![a-z0-9-])%s(?![a-z0-9-])" % re.escape(routine_id), texts["allow"]):
             problems.append("[allow_routines] does not name routine %s" % routine_id)
     return problems
@@ -1045,6 +1061,8 @@ __all__ = [
     "LATE_AFTER_MIN",
     "MANIFEST_REL",
     "MANIFEST_V2_REL",
+    "allow_ids",
+    "companion_ids",
     "MIN_GAP_MIN",
     "MISSED_AFTER_MIN",
     "Manifest",

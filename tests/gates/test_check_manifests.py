@@ -595,7 +595,7 @@ class RoutinesManifestTests(unittest.TestCase):
     def test_autoreview_too_long_fixture(self) -> None:
         with fixture_tree("autoreview_too_long") as root:
             result = check_manifests.run(root)
-        self.assert_fails(result, "routines/autoreview.toml: [allow_routines] renders to 1080 characters (limit 1000)")
+        self.assert_fails(result, "routines/autoreview.toml: [allow_routines] renders to 1108 characters (limit 1000)")
         self.assertEqual(1, len(result["errors"]), joined(result["errors"]))
 
     def test_chain_tool_must_exist_in_the_tree(self) -> None:

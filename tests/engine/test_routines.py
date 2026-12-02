@@ -30,12 +30,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 MANIFEST = os.path.join(ROOT, "routines", "manifest.toml")
 AUTOREVIEW = os.path.join(ROOT, "routines", "autoreview.toml")
 MANIFEST_SHA256 = "883fae2046f0fab2e8a063424c3e203594240f00253a721e61f543ef92d9c3e0"
-AUTOREVIEW_SHA256 = "eaa3e05bf0afb15d9343e7b240b9f3b964c501b1b80799e28dc4b75768706cc5"
+AUTOREVIEW_SHA256 = "c55e6d03bf9b5c870f622669d5ab415a8a243674003a6b830f59433204535051"
 STAGE1_IDS = ["preopen", "book-check", "final-call", "eod", "eod-brief", "post-expiry"]
 ROUTINE_IDS = STAGE1_IDS + ["opening-marks", "pre-event-stress", "weekend-stress", "calendar-build", "event-sheet",
                             "journal-close", "rules-sanity", "rulebook-memo",
                             "weekly-review"]
-LEAN_RUNS, ACTIVE_RUNS, ALLOW_CHARS = 66, 86, 648
+LEAN_RUNS, ACTIVE_RUNS, ALLOW_CHARS = 66, 86, 913  # 15 release-1 ids, the 4 of manifest-v2.toml, rec.py
 """Every routine of the manifest, in order: Stage 1's six, then the later stages' as each seat lands."""
 OWNERS = {"preopen": "desk-lead", "book-check": "exit-sentinel", "final-call": "position-control", "eod": "exit-sentinel",
           "eod-brief": "desk-lead", "post-expiry": "position-control", "opening-marks": "book-risk-analyst",
@@ -561,7 +561,7 @@ class AutoreviewTest(unittest.TestCase):
         self.assertEqual(list(routines.RULE_KEYS), list(texts))
         self.assertEqual({"allow": ALLOW_CHARS, "ask_first_writes": 487, "ask_first_owner_authority": 391},
                          {key: len(value) for key, value in texts.items()})
-        self.assertIn(": %s. These runs" % ", ".join(ROUTINE_IDS), texts["allow"])
+        self.assertIn(": %s. These runs" % ", ".join(ROUTINE_IDS + ["plan", "check", "close", "weekly"]), texts["allow"])
         self.assertTrue(texts["allow"].startswith("Allow automatically: the command python3 "
                                                   "/workspace/aegis-grok-desk/scripts/routine.py followed by"))
         self.assertTrue(texts["ask_first_writes"].startswith("Ask first: placing, modifying or cancelling an order;"))
@@ -579,7 +579,7 @@ class AutoreviewTest(unittest.TestCase):
         planned = dataclasses.replace(self.manifest, routines=tuple(
             dataclasses.replace(self.manifest.routines[0], id=routine_id) for routine_id in PLANNED_IDS))
         texts = routines.rules_text(planned, self.autoreview)
-        self.assertEqual(648, len(texts["allow"]), "15 planned routine ids (roll-window, t1-call, midday-limits dropped)")
+        self.assertEqual(913, len(texts["allow"]), "15 planned routine ids and the 4 of manifest-v2.toml")
         self.assertEqual([], routines.rules_text_problems(planned, self.autoreview))
 
     def test_too_long_and_unnamed_texts_are_problems(self) -> None:
@@ -588,7 +588,7 @@ class AutoreviewTest(unittest.TestCase):
             dataclasses.replace(self.manifest.routines[0], id=routine_id) for routine_id in long_ids))
         problems = routines.rules_text_problems(many, self.autoreview)
         self.assertEqual(1, len(problems), problems)
-        self.assertIn("[allow_routines] renders to 1051 characters (limit 1000)", problems[0])
+        self.assertIn("[allow_routines] renders to 1316 characters (limit 1000)", problems[0])
         dropped = dataclasses.replace(self.autoreview, allow_template=self.autoreview.allow_template.replace(
             "{routine_ids}", "the desk's routines"))
         problems = routines.rules_text_problems(self.manifest, dropped)

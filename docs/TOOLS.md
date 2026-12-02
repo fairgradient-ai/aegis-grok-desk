@@ -1239,7 +1239,7 @@ Payload (`--json` envelope key `payload`):
 - `mode`: `"budget | rules_text | day | week"`
 - `profile`: `"(day, week) lean | active"`
 - `profiles`: `[{"additive": "boolean", "description": "string", "name": "lean | active", "routines": [{"days": ["Mon"], "id": "string", "owner": "string", "runs_per_week": "integer", "slots": ["HH:MM"]}], "runs_per_week": "integer"}]`
-- `routine_ids`: `["string, manifest order"]`
+- `routine_ids`: `["string: the ids the Allow rule names, the manifest's then routines/manifest-v2.toml's"]`
 - `rules`: `{"allow": "(rules_text) string", "ask_first_owner_authority": "string", "ask_first_writes": "string"}`
 - `warnings`: `["string"]`
 

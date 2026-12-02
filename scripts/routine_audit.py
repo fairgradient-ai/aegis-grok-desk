@@ -64,7 +64,7 @@ OUTPUT: Dict[str, Any] = {
     "rules": {"allow": "(rules_text) string", "ask_first_writes": "string", "ask_first_owner_authority": "string"},
     "lengths": {"allow": "integer", "ask_first_writes": "integer", "ask_first_owner_authority": "integer"},
     "limit_chars": "integer (1000)",
-    "routine_ids": ["string, manifest order"],
+    "routine_ids": ["string: the ids the Allow rule names, the manifest's then routines/manifest-v2.toml's"],
     "autoreview": {"path": "routines/autoreview.toml", "sha256": "hex"},
     "profile": "(day, week) lean | active",
     "days": [{"et_date": "YYYY-MM-DD", "weekday": "Mon", "trading_day": "boolean",
@@ -206,7 +206,7 @@ def rules_payload(manifest: routines.Manifest) -> Dict[str, Any]:
             "autoreview": {"path": shown(path, routines.autoreview_path(), routines.AUTOREVIEW_REL),
                            "sha256": autoreview.sha256},
             "rules": texts, "lengths": {key: len(value) for key, value in texts.items()},
-            "limit_chars": autoreview.limit_chars, "routine_ids": list(manifest.routine_ids)}
+            "limit_chars": autoreview.limit_chars, "routine_ids": list(routines.allow_ids(manifest))}
 
 
 def rules_lines(payload: Dict[str, Any]) -> List[str]:

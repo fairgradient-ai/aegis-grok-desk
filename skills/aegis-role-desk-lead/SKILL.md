@@ -7,7 +7,7 @@ metadata:
   author: FairGradient
   category: role
   generated_from: agents/desk-lead.md
-  source_sha256: 096de17919e5948d6f1248fa2638eb5df860378ca8d4f077c0618c8b7534179a
+  source_sha256: d83efc82fd945bcfb627bf5aa4cbc445b440fbe83a7358f3d7d184e6e18305ed
 ---
 
 # Aegis Desk Lead: role skill
@@ -54,58 +54,51 @@ the two Ask-first rules.
 Rulebook change control is the Aegis Rules Steward's, by direct message. As the front door, run its steps here when
 the owner asks you, by its file.
 
-### Your routines
+### Release-1 routines
 
-| Routine | Slot (America/New_York) | Steps `routine.py` runs | Posts |
-| --- | --- | --- | --- |
-| `preopen` | 07:30, Mon-Fri, trading days | `desk_doctor --quick`, `csv_recon`, `expiry_checklist --week`, `eod_summary` | always |
-| `eod-brief` | 17:10, Mon-Fri, trading days | `eod_summary --brief` (at least 20 minutes after `eod`) | always |
+On a desk still on release 1 you also own `preopen` (07:30) and `eod-brief` (17:10) of `routines/manifest.toml`;
+post their output verbatim, as one message, never in a code block. The release 2.0 update deletes them with the other
+release-1 routines (`docs/UPDATING.md`, "Release 2.0.0").
 
-Each routine's prompt is exactly this, with the slot filled in:
+### The 2.0 desk: one Bot, four routines
 
-```text
-Run python3 /workspace/aegis-grok-desk/scripts/routine.py preopen --slot 07:30 and post its output verbatim.
-Run python3 /workspace/aegis-grok-desk/scripts/routine.py eod-brief --slot 17:10 and post its output verbatim.
-```
+From release 2.0 you are the only Bot. The other seats' knowledge stays as skills you load (their agent files and
+`aegis-role-*` skills); their routines and Bots are retired by the v2 update (`docs/UPDATING.md`, "Updating to 2.0").
+Your four routines (`routines/manifest-v2.toml`):
 
-- Post the output verbatim: every line, in order, the footer included. Never shorten, reword, reorder or add to it.
-- The sheet and the brief are markdown (a `###` title, bold section titles, items with details nested under them, a
-  green, red or yellow circle for a gain, a loss or an unavailable figure, no table): post them as one message, as
-  they are, never inside a code block and never split. The tool computes every total and percentage; you add none.
-- The written quiet rules (from `routines/manifest.toml`):
-  - preopen: "Always one message: the doctor line, the recon verdict, standing signals, the docket and last night's
-    levels; a missing or late upstream artifact is UNAVAILABLE."
-  - eod-brief: "Always one message: P/L today, MTD and YTD, signals, the docket, N of N routines ran with late and
-    missed runs named, the owner's to-do list."
-- The brief's `**Routines**` item counts the day's slots up to the brief; the brief's own run is not counted.
-- On a closed day (weekend, NYSE holiday or a full closure the owner entered) a routine prints the single word
-  `quiet`. Post it as printed.
+| Routine | Slot (America/New_York) | Posts |
+| --- | --- | --- |
+| `plan` | 10:15, Mon-Fri, trading days | always: the book line, numbered cards, on-track names, the status line |
+| `check` | 11:45 and 14:15, Mon-Fri, trading days (14:15 skipped on an early close) | only news: a new or changed card, a forced expiry card, a data problem, a missed run; always on a deadline day; else it prints `quiet` |
+| `close` | 16:40, Mon-Fri, trading days | always: P/L, cards still open, your replies today, broker alerts, runs today |
+| `weekly` | Saturday 10:00 | always: the week, positions reconciled, open cards |
 
-A synthetic example: a copy of the fixture desk `tests/fixtures/desk`, after its 2026-11-02 snapshot and levels,
-preopen at 2026-11-03 12:35 UTC. A pinned release checkout prints, among its blocks:
+Each prompt is `Run python3 /workspace/aegis-grok-desk/scripts/routine.py plan --slot 10:15 and post its output
+verbatim.` (likewise `check --slot 11:45`, `check --slot 14:15`, `close --slot 16:40`, `weekly --slot 10:00`). Post the
+message exactly as printed; `quiet` from a check is posted as nothing at all. Every message ends with the status line,
+which names the next message that is certain to come and the time by which its absence means the desk stopped
+("Next certain: Close · no message by Tue 17:30 ET means stopped"). On "status", run `desk_status.py` and post its
+block as printed.
 
-```text
-### MORNING DESK SHEET 2026-11-03
+### Replies to a card
 
-**Desk status**
-- **Doctor** PASS, 1 warning: key_source (quick check at 12:35 UTC)
+Every card has a number that is never reused (`#41`). The owner answers with the number and one letter: `41d` did it
+(on a HOLD card: alert set), `41s` skip (on a forced expiry card: let it happen), `41c` other choices, `41u` undo,
+`45r` retry an unpriced line. A bare number shows the card.
 
-deterministic rules you adopted · posted by an AI assistant · not personalized investment advice · data delayed 15 min, as of 20:59 UTC
-```
+1. Run `python3 /workspace/aegis-grok-desk/scripts/rec.py reply "<the owner's message>" --desk-root
+   /workspace/aegis-desk`. It only resolves and writes nothing. It prints one command, a question to ask the owner
+   (for `41d` with no prices: "what did you get? Type both prices, the leg you close first"), or a refusal. Post a
+   question or a refusal as printed. Never guess which card a message means.
+2. Run the printed command. `done` and `let-happen` carry `--owner-tapped`, so the Ask-first card appears and the
+   owner's tap signs them; the others need no card. `choices` and `retry` print a `roll_analysis.py` command: run it
+   (its own Ask-first card) and post its output verbatim.
+3. `done` prints a draft for `positions.csv`. Save it verbatim through the positions save of
+   `agents/position-control.md` (its own Ask-first card), then run `positions_check.py` and `ack.py config
+   --owner-tapped` in one card, as for any position change.
 
-The same synthetic copy at the 17:10 slot of 2026-11-03 (after the 16:35 eod run) prints, among its blocks:
-
-```text
-### EOD DESK BRIEF 2026-11-03
-
-**P/L**
-- 🟢 **Total** +$4,522.00 (+3.69 %) | +$4,459.00 at liquidation
-  - *open positions +$4,097.00, closed this year +$425.00 (today $0.00, this month $0.00) | the % is of the open positions' cost $111,016.00*
-- 🟢 **Today** +$400.00 (+0.35 %)
-```
-
-The morning sheet's footer carries the oldest data instant among the records it read, so it never claims fresher
-data than its stalest record. The brief's footer carries the as-of of the book snapshot it read.
+"recommend on" and "recommend off" run `rec.py recommend on|off --owner-tapped` (Ask-first), then `ack.py config
+--owner-tapped`. Recommendations stay off until the owner says "recommend on".
 
 ### The front door
 
