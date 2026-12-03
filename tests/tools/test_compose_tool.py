@@ -118,12 +118,30 @@ class RoutineRuns(Desk):
         self.assertTrue(payload["lint"]["ok"], payload["lint"])
         text = payload["message"]
         self.assertIn("Still open: #1 WMT covered call ROLL · did you do it? 1d · or 1s", text)
-        self.assertIn("New broker alerts: ", text)
-        self.assertIn("Ran today: Plan 14:50 · 14:15 quiet · missed 11:45", text)
+        self.assertIn(cards.FIRST_ALERTS_HEAD + "\n   ", text)
+        self.assertIn("Ran today: Plan 14:50 · 14:15 quiet · none missed", text)  # 11:45 came before the first run
         self.assertTrue(text.split("\n")[-1].startswith("Next certain: Plan · no message by Wed 11:00 ET"))
         again = self.compose("close", "2026-11-03T21:50:00Z")
         self.assertIn('Broker alerts: no change (', again["message"])
         self.assert_lints(again["message"], again["emitted"])
+
+    def test_close_never_counts_itself_missed(self) -> None:
+        self.routine("plan", "10:15", PLAN_NOW)
+        code, payload = self.routine("close", "16:40", "2026-11-03T23:02:00Z")  # 18:02 ET, run by hand
+        self.assertTrue(payload["lint"]["ok"], payload["lint"])
+        text = payload["message"]
+        self.assertTrue(text.startswith("AEGIS CLOSE · Tue Nov 3 · 18:02 ET · Desk on"), text)
+        self.assertNotIn("Desk was off", text)
+        self.assertIn("Ran today: Plan 14:50 · none missed", text)
+
+    def test_prose_is_the_markdown_layout(self) -> None:
+        code, out = call(routine.main, ["plan", "--slot", "10:15", "--allow-dirty", "--offline", "--fixture-set",
+                                        "regular", "--desk-root", self.root, "--now", PLAN_NOW])
+        self.assertEqual(10, code)
+        self.assertTrue(out.startswith("**AEGIS PLAN** · Tue Nov 3 · 14:50 ET · Desk on"), out)
+        self.assertIn("**#1 WMT covered call** · `ROLL`", out)
+        self.assertIn("Reply `1d` did it", out)
+        self.assertNotIn("```", out)
 
     def test_early_close_skips_the_1415_check(self) -> None:
         code, payload = self.routine("check", "14:15", "2026-11-27T19:20:00Z")
@@ -207,11 +225,11 @@ class DeskStatus(Desk):
         self.routine("check", "14:15", CHECK_NOW)
         code, out = call(desk_status.main, ["--desk-root", self.root, "--now", "2026-11-03T20:02:00Z", "--json"])
         payload = json.loads(out)["payload"]
-        self.assertEqual(20, code)  # Monday's runs and the 11:45 check are missing
+        self.assertEqual(0, code)  # Monday's runs and the 11:45 check came before the desk's first run
         text = payload["message"]
-        self.assertTrue(text.startswith("AEGIS STATUS · Tue Nov 3 · 15:02 ET · Desk late"))
+        self.assertTrue(text.startswith("AEGIS STATUS · Tue Nov 3 · 15:02 ET · Desk on"))
         self.assertIn("Last run: 14:15 check (started 14:55, quiet)", text)
-        self.assertIn("Today: Plan 14:50 posted · 11:45 missed · 14:15 quiet · Close 16:40 certain", text)
+        self.assertIn("Today: Plan 14:50 posted · 14:15 quiet · Close 16:40 certain", text)
         self.assertIn("open cards: #1, #2", text)
         self.assert_lints(text, payload["emitted"])
 
@@ -219,6 +237,16 @@ class DeskStatus(Desk):
         code, out = call(desk_status.main, ["--desk-root", self.root, "--now", "2026-11-02T14:00:00Z"])
         self.assertEqual(0, code)
         self.assertIn("No run recorded yet.", out)
+        self.assertTrue(out.startswith("**AEGIS STATUS** · Mon Nov 2"), out)  # prose is the Markdown layout
+        self.assertNotIn("missed", out)
+
+    def test_a_slot_missed_after_the_first_run_is_late(self) -> None:
+        self.routine("plan", "10:15", PLAN_NOW)
+        code, out = call(desk_status.main, ["--desk-root", self.root, "--now", "2026-11-04T17:00:00Z", "--json"])
+        payload = json.loads(out)["payload"]
+        self.assertEqual(20, code)
+        self.assertEqual("late", payload["desk_state"])
+        self.assertIn("close 16:40 2026-11-03", payload["missed"])
 
 
 if __name__ == "__main__":

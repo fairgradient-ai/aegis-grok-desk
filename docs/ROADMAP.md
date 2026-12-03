@@ -1,6 +1,6 @@
 # Roadmap: Stage 2 and Stage 3
 
-Release v2.0.0 carries Stage 1, Stage 2 and Stage 3. Eight Bots watch the positions you already hold: six on the
+Release v2.0.1 carries Stage 1, Stage 2 and Stage 3. Eight Bots watch the positions you already hold: six on the
 "Aegis Options Floor" (the Aegis Desk Lead, the Aegis Exit Sentinel, Aegis Position Control, the Aegis Structuring
 Desk, the Aegis Book & Risk Analyst and the Aegis Events and Calendar Analyst) and two by direct message (the Aegis
 Rules Steward and the Aegis Review Desk). Every step on this page has landed, except step 2.2, which your decision

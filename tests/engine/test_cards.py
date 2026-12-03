@@ -251,8 +251,8 @@ class AlertDiff(unittest.TestCase):
         self.assertEqual([("105.01", closed["WMT261120C00105000"])], [(lv.level, c) for lv, c in diff.removed])
         self.assertNotIn(self.CAP_OLD, diff.standing)
         lines = cards.alert_lines(cards.Text(), diff)
-        self.assertTrue(lines[0].startswith("New broker alerts: WMT at or above 115.01"))
-        self.assertIn("Remove: WMT at or above 105.01", lines[1])
+        self.assertEqual(["New broker alerts:", "   WMT at or above 115.01 (CAP on the Jan 15 115C)"], lines[:2])
+        self.assertIn("Remove: WMT at or above 105.01", lines[2])
 
     def test_unreadable_files_keep_the_old_alert(self) -> None:
         tonight = {self.STOP: self.previous()[self.STOP],
