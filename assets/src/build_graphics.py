@@ -55,10 +55,11 @@ AZURE = "#62b4ff"
 AMBER = "#f3b641"
 CORAL = "#ff8a73"
 
-# One real alert from the fixture desk (book_check on the expiry_day set): the text parts that carry no number.
-ALERT_HEAD = "WATCH AG-20261028-03 | SPY protective put | your rule ROLL30"
-ALERT_PLAN = "your plan: review a roll"
-ALERT_TAIL = "not an instruction to trade; you act in your brokerage account."
+# One real card from the fixture desk's Plan (tests/fixtures/cards/regular_plan.txt): its title, its reason and the
+# Plan's last line.
+ALERT_HEAD = "#41  WMT covered call \u00b7 ROLL"
+ALERT_PLAN = "Why: your DTE21 fired (13 trading days left)"
+ALERT_TAIL = "You place every trade yourself."
 
 DEMO_COMMAND = "python3 scripts/opening_bell.py --demo"
 
@@ -157,16 +158,16 @@ def shield(cx: float, top: float, width: float, height: float) -> List[str]:
 
 
 def alert_bubble(x: float, y: float, width: float, rows: Sequence[Tuple[str, str]], size: float, leading: float) -> List[str]:
-    """A chat message from the Exit Sentinel: a header, then monospace rows ``(text, class)``."""
+    """A chat message from the Desk Lead: a header, then monospace rows ``(text, class)``."""
     height = 44 + leading * len(rows) + 6
     out = [
         '<rect x="%s" y="%s" width="%s" height="%s" rx="14" fill="%s" stroke="%s"/>'
         % (num(x), num(y), num(width), num(height), PANEL, EDGE),
         '<rect x="%s" y="%s" width="4" height="%s" rx="2" fill="%s"/>' % (num(x + 12), num(y + 14), num(height - 28), AMBER),
         '<circle cx="%s" cy="%s" r="9" fill="%s" stroke="%s"/>' % (num(x + 34), num(y + 22), PANEL_2, AZURE),
-        text(x + 34, y + 26, "E", "s b az", 10, "middle"),
-        text(x + 50, y + 26.5, "Exit Sentinel", "s sb tx", 13),
-        text(x + 140, y + 26.5, "in your desk chat", "s mu", 12),
+        text(x + 34, y + 26, "L", "s b az", 10, "middle"),
+        text(x + 50, y + 26.5, "Desk Lead", "s sb tx", 13),
+        text(x + 120, y + 26.5, "in your desk chat", "s mu", 12),
     ]
     for index, (value, cls) in enumerate(rows):
         out.append(text(x + 28, y + 50 + index * leading, value, "m " + cls, size))
@@ -177,7 +178,7 @@ def hero_desktop() -> str:
     width, height = 800, 400
     out = svg_open(width, height, "Aegis Desk",
                    "Aegis Desk: exit alerts from rules you adopted, for the options you already hold. A shield holds a "
-                   "payoff line with an amber threshold. A chat message from the Exit Sentinel reads: " + ALERT_HEAD
+                   "payoff line with an amber threshold. A Plan card from the Desk Lead reads: " + ALERT_HEAD
                    + "; " + ALERT_PLAN + "; " + ALERT_TAIL + " The desk never places, modifies or cancels an order.")
     out += [
         '<g opacity=".5">%s</g>' % "".join(
@@ -199,7 +200,7 @@ def hero_mobile() -> str:
     width, height = 400, 470
     out = svg_open(width, height, "Aegis Desk",
                    "Aegis Desk: exit alerts from rules you adopted, for the options you already hold. A shield holds a "
-                   "payoff line with an amber threshold. A chat message from the Exit Sentinel reads: " + ALERT_HEAD
+                   "payoff line with an amber threshold. A Plan card from the Desk Lead reads: " + ALERT_HEAD
                    + "; " + ALERT_PLAN + "; " + ALERT_TAIL + " The desk never places, modifies or cancels an order.")
     out += shield(200, 34, 92, 114)
     out += [text(200, 192, "Aegis Desk", "s b tx", 32, "middle")]

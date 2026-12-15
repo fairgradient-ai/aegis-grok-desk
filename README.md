@@ -1,74 +1,117 @@
 <p align="center">
   <picture>
     <source media="(max-width: 600px)" srcset="assets/hero-mobile.svg">
-    <img src="assets/hero.svg" width="800" alt="Aegis Desk, a read-only options desk for Grok Bot. Four Bots watch the option positions you hold and tell you in a chat when one of your own rules is met. The desk never places, modifies or cancels orders; you act in your own brokerage account.">
+    <img src="assets/hero.svg" width="800" alt="Aegis Desk, a read-only options desk for Grok Bot. One Bot, the Aegis Desk Lead, watches the option positions you hold and tells you in its chat when one of your own rules is met. The desk never places, modifies or cancels orders; you act in your own brokerage account.">
   </picture>
 </p>
 
 <p align="center">
-  <a href="https://github.com/fairgradient-ai/aegis-grok-desk/releases"><img src="https://img.shields.io/github/v/release/fairgradient-ai/aegis-grok-desk?include_prereleases&style=flat-square&label=release" alt="Latest release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT license"></a>
   <a href="https://github.com/fairgradient-ai/aegis-grok-desk/actions/workflows/ci.yml"><img src="https://github.com/fairgradient-ai/aegis-grok-desk/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/fairgradient-ai/aegis-grok-desk/actions/workflows/oracle.yml"><img src="https://github.com/fairgradient-ai/aegis-grok-desk/actions/workflows/oracle.yml/badge.svg" alt="QuantLib oracle"></a>
+  <a href="https://github.com/fairgradient-ai/aegis-grok-desk/releases"><img src="https://img.shields.io/github/v/release/fairgradient-ai/aegis-grok-desk?style=flat-square&label=release" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/Python-3.9%2B_stdlib_only-0c1322?style=flat-square&logo=python&logoColor=white" alt="Python 3.9 or later, standard library only">
+  <img src="https://img.shields.io/badge/Grok_Bot-one_Bot%2C_four_routines-17233a?style=flat-square" alt="Grok Bot: one Bot, four routines">
+  <img src="https://img.shields.io/badge/market_data-Alpaca_paper%2C_read--only-62b4ff?style=flat-square" alt="Market data: Alpaca paper, read-only">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-f3b641?style=flat-square" alt="MIT license"></a>
 </p>
 
-<p align="center">Works in <a href="#start">Grok Bot</a> · <a href="docs/aegis-claude-code.md">Claude Code</a> · <a href="docs/aegis-cursor.md">Cursor</a> · <a href="docs/aegis-codex.md">Codex</a> · <a href="docs/aegis-gemini-cli.md">Gemini CLI</a> · <a href="docs/aegis-grok-build.md">Grok Build</a></p>
+<p align="center">
+  <a href="SETUP.md"><b>Setup runbook</b></a> ·
+  <a href="docs/UPDATING.md">Updating</a> ·
+  <a href="docs/RECOMMEND.md">Recommendations</a> ·
+  <a href="docs/FAQ.md">FAQ</a> ·
+  <a href="docs/TOOLS.md">Tool reference</a> ·
+  <a href="SECURITY.md">Security</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
 
-Aegis Desk watches the option positions you already hold and tells you, in a chat, when one of your own rules is
-met: take profits at half the premium, look at a roll before expiry week, and so on. Bots do the talking; small
-Python tools compute every number.
+Aegis Desk watches the option positions you already hold and tells you, in one Grok Bot chat, when one of your own
+rules is met: take profits at half the premium, look at a roll before expiry week, set a broker alert at your short
+strike. From release 2.0 it is **one Bot, the Aegis Desk Lead, and four messages a day**: a Plan at 10:15 ET, checks
+at 11:45 and 14:15 ET that post only news, a Close at 16:40 ET and a Weekly on Saturday. Each position gets one
+numbered card with what to do and why, and you answer with the number and a letter. The Bot does the talking; small
+standard-library Python tools compute every number.
 
-This desk never places, modifies or cancels orders. An exit alert tells you which of your adopted rules fired and why; you act in your brokerage account.
+The desk reads delayed market data from Alpaca with a free **paper** key, keeps your book in a CSV you own, and runs on
+the Grok Bot computer from a pinned release tag (`v2.0.1`). It also installs as a plugin in Claude Code, Grok Build,
+Cursor, Codex and Gemini CLI for reading the desk and running its tools by hand.
 
-## Try it now
+> [!IMPORTANT]
+> This desk never places, modifies or cancels orders. An exit alert tells you which of your adopted rules fired and why; you act in your brokerage account.
+>
+> Working on the repository? Read [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md) first. The rules are
+> not up for drift: standard-library Python only under `scripts/`, `hooks/` and `tests/` (Python 3.9 syntax floor),
+> tests first, `bash scripts/check.sh` green before every commit, and no broker write path anywhere. The AST gate
+> (`scripts/check_no_write_paths.py`) and the structural lint in `scripts/check.sh` enforce the last one.
 
-```bash
-git clone --depth 1 --branch v2.0.1 https://github.com/fairgradient-ai/aegis-grok-desk.git
-cd aegis-grok-desk
-python3 scripts/opening_bell.py --demo
+<p align="center">
+  <img src="assets/demo-card.svg" width="800" alt="The output of python3 scripts/opening_bell.py --demo in a terminal: a market snapshot of SPY from the made-up sample, labelled synthetic.">
+</p>
+<p align="center"><sub>Real output of <code>python3 scripts/opening_bell.py --demo</code> on the made-up sample desk under <code>tests/fixtures/</code>. The pictures are generated by <a href="assets/src/build_graphics.py">assets/src/build_graphics.py</a> and checked by <code>tests/gates/test_readme_assets.py</code>.</sub></p>
+
+## Contents
+
+- [How an owner uses it](#how-an-owner-uses-it)
+- [A day on the desk](#a-day-on-the-desk)
+- [Architecture](#architecture)
+- [Tools and data sources it relies on](#tools-and-data-sources-it-relies-on)
+- [Quick start](#quick-start): the demo, a new desk, an update, other runtimes
+- [The desk tools](#the-desk-tools)
+- [Repository layout](#repository-layout)
+- [Controls](#controls)
+- [Tests and gates](#tests-and-gates)
+- [Troubleshooting](#troubleshooting)
+- [Releases and branches](#releases-and-branches)
+- [Docs, help and credit](#docs-help-and-credit)
+
+## How an owner uses it
+
+```mermaid
+flowchart LR
+    start(["Start prompt<br/>in a new Grok Bot"]):::ink --> build["The Lead builds the desk<br/>and shows a demo"]:::panel
+    build --> key["Free Alpaca paper key<br/>via the secret card"]:::amber
+    key --> pos["&quot;add my positions&quot;<br/>safety rules, settings, your book"]:::panel
+    pos --> rules["&quot;adopt my exit rules&quot;<br/>keep or change the examples"]:::panel
+    rules --> mon["&quot;turn on monitoring&quot;<br/>four routines, 21 runs a week"]:::azure
+    mon --> plan["Plan 10:15 ET<br/>one card per position"]:::amber
+    plan --> reply["You reply 41d / 41s / 41c"]:::panel
+    reply --> broker["You act in your<br/>own brokerage account"]:::coral
+    broker -. "checks 11:45, 14:15 · Close 16:40" .-> plan
+
+    classDef ink fill:#0c1322,stroke:#2c3b5c,color:#e9eef7,stroke-width:2px
+    classDef panel fill:#17233a,stroke:#2c3b5c,color:#e9eef7,stroke-width:2px
+    classDef azure fill:#62b4ff,stroke:#0c1322,color:#0c1322,stroke-width:2px
+    classDef amber fill:#f3b641,stroke:#0c1322,color:#0c1322,stroke-width:2px
+    classDef coral fill:#ff8a73,stroke:#0c1322,color:#0c1322,stroke-width:2px
 ```
 
-It needs no account, no key and no install, only Python 3.9 or later. The data is a recorded, made-up sample, so
-none of it is market data, and the command writes nothing.
+Setup asks you for one thing in the first run: the paper key, added through the secure secret card and never pasted in
+chat. Every later step starts when you say its phrase to the Lead, prerequisites first:
 
-![The output of python3 scripts/opening_bell.py --demo in a terminal: a market snapshot of SPY from the made-up sample, labelled synthetic.](assets/demo-card.svg)
+| Say | What the Lead does | What you do |
+| --- | --- | --- |
+| **"add my positions"** | the two safety settings, the desk settings with suggested answers, then your positions drafted from your own words and checked | paste two Auto-review rules, answer the connected-apps question, confirm the settings, approve the drafted lines |
+| **"adopt my exit rules"** | proposes the example rulebook (`rules/examples/`) | keep the examples or change some, tap approve and type the adoption phrase |
+| **"turn on monitoring"** | creates the four routines paused, runs one Test run, then unpauses them | turn on Notifications, set the Timezone, paste the Allow rule |
+| **"set up the structuring desk"** (optional) | interviews you for the criteria your choices are priced by | answer, tap approve, acknowledge |
+| **"recommend on"** (optional) | cards say what to do (roll, close, hold with one alert, let it happen); off, they show the facts only | tap approve ([docs/RECOMMEND.md](docs/RECOMMEND.md)) |
 
-## Start
+[SETUP.md](SETUP.md) is the full runbook the Bot follows, section by section.
 
-Open Grok Bot, create a new Bot (it becomes your Aegis Desk Lead), and paste:
+## A day on the desk
 
-> Set up the Aegis options desk from https://github.com/fairgradient-ai/aegis-grok-desk/blob/v2.0.1/skills/aegis-desk-bootstrap-and-onboarding/SKILL.md. Follow that bootstrap skill and the runbook at https://github.com/fairgradient-ai/aegis-grok-desk/blob/v2.0.1/SETUP.md step by step, keep the desk read-only, and finish with the setup receipt.
+The four routines are in [routines/manifest-v2.toml](routines/manifest-v2.toml) (schema 2). Every routine runs one
+command, `routine.py <id> --slot HH:MM`, and the Lead posts what it prints.
 
-It builds the desk, shows you a demo on a sample portfolio, and asks you for one thing: a free Alpaca paper key (a
-key ID and its secret), added through the secure secret card, never pasted in chat. Alpaca's paper account is a
-practice account that needs only an email address; its key brings in delayed market data
-([how to get one](docs/FAQ.md#how-do-i-get-an-alpaca-paper-key)).
+| Routine | New York time | What you get | Posts |
+| --- | --- | --- | --- |
+| `plan` | 10:15, trading days | the book line, one numbered card per position to decide, what is on track, heads-ups | always |
+| `check` | 11:45 and 14:15, trading days | a new or changed card, a newly fired book rule, a data problem or a missed run | only news (always on a deadline day) |
+| `close` | 16:40, trading days | P/L, decisions made and open, tomorrow's dates, the broker alerts to set | always |
+| `weekly` | 10:00 Saturday | the week's decisions, positions reconciled, next week's calendar, stress in three lines | always |
 
-Then, when you want more, say these, starting with the first:
-
-- **"add my positions"**: two safety settings, a few questions with suggested answers, and your positions told in
-  your own words. Whichever phrase you say first, the safety settings and the questions come first.
-- **"adopt my exit rules"**: keep the example rules, or change the ones you want.
-- **"turn on monitoring"**: the daily checks and messages, on a schedule.
-- **"set up the structuring desk"** (optional): your criteria, for when you ask "what are my choices?".
-
-[SETUP.md](SETUP.md) is the full runbook the Bot follows.
-
-## Update a desk you already set up
-
-Open your Aegis Desk Lead's chat and paste:
-
-> Update my Aegis desk to v2.0.1 following https://github.com/fairgradient-ai/aegis-grok-desk/blob/v2.0.1/docs/UPDATING.md. Keep the desk read-only and finish with the update receipt.
-
-It tells you what changes for you, moves the desk to the new release after your tap, refreshes each Bot's skills,
-shows you any Auto-review text to re-paste, and ends with an update receipt. Your positions, rules and settings stay
-as they are. [docs/UPDATING.md](docs/UPDATING.md) has every step, how to go back, and what changes in this release.
-
-## Release 2.0: one Bot, four messages a day
-
-Release 2.0 (being built on this branch) replaces the eight Bots and fifteen routines with one Bot, the Desk Lead,
-and four routines: a Plan at 10:15 ET, checks at 11:45 and 14:15 ET that post only news, a Close at 16:40 ET and a
-Weekly on Saturday. Each position gets one numbered card with what to do and why; you answer with the number and a
-letter. A synthetic Plan from the fixture desk (`tests/fixtures/cards/regular_plan.txt`):
+Every message ends with the **status line**: the next message that is certain to come, and the time by which its
+absence means the desk stopped. A synthetic Plan from the fixture desk (`tests/fixtures/cards/regular_plan.txt`):
 
 ```text
 AEGIS PLAN · Tue Nov 3 · 10:22 ET · Desk on
@@ -93,100 +136,126 @@ Quiet checks 11:45, 14:15 · Next certain: Close · no message by Tue 17:30 ET m
 You place every trade yourself.
 ```
 
-The last line but one is the status line: the next message that is certain to come, and the time by which its absence
-means the desk stopped. Recommendations are off until you say "recommend on"
-([docs/RECOMMEND.md](docs/RECOMMEND.md)). Updating a release-1 desk removes the old Bots and routines only after you
-confirm the list with one tap ([docs/UPDATING.md](docs/UPDATING.md), "Release 2.0.0").
+In the chat the Lead lays the same text out in Markdown (`scripts/aegis_desk/present.py`); the lint checks the plain
+text, and a layout that would change any number posts the plain text instead.
 
-## Meet the desk
-
-| Bot | What it does for you |
+| You reply | What happens (`scripts/rec.py`) |
 | --- | --- |
-| **Aegis Desk Lead** | The one chat you use. Whatever you ask, it does right there (positions, alerts, your choices, settings), and it sends a morning sheet and an end-of-day brief. |
-| **Aegis Exit Sentinel** | Checks your positions against your rules four times a trading day and tells you when one is met, or when it cannot tell. |
-| **Aegis Position Control** | Keeps your list of positions right and walks you through expiry week (the final call and the Saturday reconciliation). |
-| **Aegis Structuring Desk** | Holds the rules for pricing your choices for a position you hold (close it, roll it, or add protection); the Desk Lead runs them when you ask. |
-| **Aegis Events and Calendar Analyst** | Keeps the dates of your held symbols honest: proposes the cash dividends Alpaca declares for your tap, reminds you of a stale or unknown date, and sends your decision calendar every Monday. |
-| **Aegis Book & Risk Analyst** | Shows your book as the desk marks it each morning, with your beta-weighted exposure, and stresses it over a grid of moves and through a coming earnings or ex-dividend date: computations, never forecasts. |
-| **Aegis Rules Steward** | Looks after your exit rules: helps you write a new version, shows what it would change today and on past days, and checks every trading day that your rules still reach every position you hold. Nothing changes until you type the adoption phrase and tap. You reach it by direct message. |
-| **Aegis Review Desk** | Every Saturday, the review of your week from the desk's own records: each signal, what you marked it and the position's end-of-day P/L, the counts per rule, and how a waiting candidate rulebook would have decided. Counts only: never a money total, a rate or a ranking. You reach it by direct message. |
+| `41d` | you did it: with both leg prices the Lead drafts the positions-file lines for your tap |
+| `41s` | skip this card (a forced expiry card cannot be skipped) |
+| `41c` | show the choices: the roll analysis priced against your criteria |
+| `41u` | undo your last reply to that card |
+| "status" | the status block from `desk_status.py`: what ran, what is next, whether the desk is late |
 
-The first six sit together in one private group chat, the **Aegis Options Floor**; the Rules Steward
-and the Review Desk answer in their own chats. Every message starts from your
-positions and delayed market data, and every number in it comes from a tool:
+## Architecture
 
 <p align="center">
   <picture>
     <source media="(max-width: 600px)" srcset="assets/desk-flow-mobile.svg">
-    <img src="assets/desk-flow.svg" width="800" alt="How the desk works: your positions and delayed market data go to the desk's tools, which compute every number; your own rules decide; a Bot posts the message in your chat; you decide and act in your own brokerage account.">
+    <img src="assets/desk-flow.svg" width="800" alt="How the desk works: your positions and delayed market data go to the desk's tools, which compute every number; your own rules decide; the Bot posts the message in your chat; you decide and act in your own brokerage account.">
   </picture>
 </p>
 
-## A day on the desk
+| Where | Path | What lives there |
+| --- | --- | --- |
+| The checkout | `/workspace/aegis-grok-desk` on the Grok Bot computer | this repository, a clean checkout of the release tag (the doctor's pin check) |
+| The desk root | `/workspace/aegis-desk`, outside the checkout | your files: `desk.toml`, `positions.csv`, `rules/`, `research/calendar.toml`, `structuring.toml`; and the desk's own `state/`, `data/`, `journal/`, `reports/` |
+| The Bot | Grok Bot, the Aegis Desk Lead | its role skill `aegis-role-desk-lead` plus the desk skills; routes your questions, runs tools, posts tool text verbatim |
+| The routines | four Grok routines, 21 runs a week | each runs `python3 /workspace/aegis-grok-desk/scripts/routine.py <id> --slot HH:MM` |
+| The secret | the Grok secret card | `APCA_API_KEY_ID` and `APCA_API_SECRET_KEY`, the paper key pair |
 
-**"How's my book?"** The Desk Lead quotes the profit-and-loss lines of the latest end-of-day brief, with its date.
+One run, end to end: `routine.py` checks the pin (a clean checkout of tag `v2.0.1`, else an INCIDENT line), finds the
+slot and its chain in the manifest, runs each step tool in the same process (quotes from the GET-only client, the book
+of record with marks, IV, Greeks and P/L, your adopted rulebook evaluated, the decisions), and `compose.py` prints the
+one message, linted by `alert_lint.py` so that every number in it was emitted by a tool. A failed step becomes an
+INCIDENT line and never stops the others. Nothing runs between routines: no daemon and no watcher process.
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the files, roles and trust boundaries in full.
 
-**"What are my choices for the WMT call?"** The Desk Lead runs a roll analysis of your short call. On the
-sample portfolio it checks 20 replacement calls against your criteria and names the one that scores best, the
-2027-01-15 115 call for a net credit of 0.05, with each leg's quote and the reasons. You supply the limit and act in
-your broker.
+## Tools and data sources it relies on
 
-**"I just sold 2 NVDA 20-Nov 150 calls at 3.20 against my 200 shares."** The Desk Lead drafts the exact lines for
-your positions file and shows them; your tap on the card saves them as shown, and it checks them.
+### Platforms and tools
 
-**"Take profits at 60 % instead of 50 %."** The Desk Lead copies your rulebook, changes only that rule, shows you what
-would change, and adopts it when you tap approve and type the phrase it gives you.
+| Tool | What the desk uses it for | Needed by |
+| --- | --- | --- |
+| **Grok Bot** | the Bot (Name, Job, role skill), its computer at `/workspace`, routines on a schedule, the secure secret card, Auto-review rules ("Allow automatically" for `routine.py` and `rec.py`, "Ask first" for every owner-authority command and any brokerage request) and the Ask-first cards your tap approves | the desk's main runtime ([docs/aegis-grok-bot.md](docs/aegis-grok-bot.md)) |
+| **Python 3.9 or later** | every tool, gate and test; standard library only, no `pip install`, a vendored strict TOML reader (`scripts/aegis_desk/_vendor/`) | the desk computer and CI |
+| **git and GitHub** | the pinned clone of the release tag, the release notes the update reads, issues | setup, updates |
+| **Alpaca paper account** | a free practice account whose key reads delayed market data; it cannot reach a live account | setup step 7 ([FAQ](docs/FAQ.md#how-do-i-get-an-alpaca-paper-key)) |
+| **Your brokerage** | where you act on a card and set the price alerts the Close gives you; the desk never connects to it | you |
+| **Claude Code, Grok Build, Cursor, Codex, Gemini CLI** | the plugin manifests (`plugin.json`, `.claude-plugin/`, `.grok-plugin/`, `.cursor-plugin/`, `.agents/`, `gemini-extension.json`) and the broker-write hook in `hooks/` | optional, for reading the desk and running its tools |
+| **GitHub Actions** | `ci.yml` (the gate on Python 3.9, 3.10, 3.12, 3.13), `oracle.yml` (QuantLib cross-check), `release.yml` (tag and Release, by hand) | the repository |
+| **QuantLib 1.43** | the only third-party package anywhere, in the oracle job only: prices, Greeks and the American lattice are compared with its engines | CI |
 
-And without being asked: when a rule is met, the Exit Sentinel posts an alert. This one is from the sample portfolio
-on its expiry day (wrapped here to fit a phone; the Bot posts it as one line):
+### Market data: Alpaca, read-only
 
-```text
-EXIT SIGNAL AG-20261020-01 | WMT covered call
-| your rule TP80 (rules 1.0.0, sha cc09859c)
-  fired: credit captured 95.32 % (your
-  threshold: at or above 80 %); quote grade E:
-  the conservative side stands
-| already past this threshold at the desk's
-  first observation
-| quote grade E, Alpaca paper (IEX stocks,
-  indicative options: approximate), 15-min
-  delayed, as of 19:31 UTC
-| your plan: close
-| not an instruction to trade; you act in your
-  brokerage account.
+Every request goes through one module, `scripts/aegis_desk/alpaca_client.py`: GET only, two pinned hosts, allow-listed
+paths, no redirects, no proxy, TLS 1.2 or later. The live trading host is refused.
+
+| Endpoint | Host | What the desk reads | Used by |
+| --- | --- | --- | --- |
+| `/v2/stocks/quotes/latest` | `data.alpaca.markets` | stock quotes on the IEX feed | the book, the checks, the demo |
+| `/v1beta1/options/quotes/latest` | `data.alpaca.markets` | option quotes on the free `indicative` feed (or `opra` for a paid subscriber) | the book, the checks |
+| `/v1beta1/options/snapshots/{UNDERLYING}` | `data.alpaca.markets` | the option chain's latest quotes | roll analysis, proposals, the demo |
+| `/v2/stocks/bars` | `data.alpaca.markets` | daily split-adjusted closes and one-minute bars | the beta against SPY, the stock price at an option quote's stamp |
+| `/v1/corporate-actions` | `data.alpaca.markets` | declared cash dividends (`types=cash_dividend`) | `dividend_source.py`, proposed for your tap |
+| `/v2/options/contracts` | `paper-api.alpaca.markets` | the contract listing and expirations | the chains, the paper-key check |
+| `/v2/clock`, `/v2/calendar` | `paper-api.alpaca.markets` | market open or closed, the session calendar | the doctor's paper-key check, the market clock |
+
+What the free plan gives: stock quotes from IEX only; option quotes 15 minutes delayed and **not** exchange (OPRA)
+quotes, which every message labels approximate (`Alpaca paper (IEX stocks, indicative options: approximate)`); 200
+requests a minute, which the desk shares through one ledger in `quote_cache.py` with a headroom of 20. Alpaca's data
+is licensed for your personal use: see the [FAQ](docs/FAQ.md#how-do-i-get-an-alpaca-paper-key).
+
+### Data you supply, and references built in
+
+| Source | File | What it holds |
+| --- | --- | --- |
+| **Your positions** | `positions.csv` | the book of record, drafted from your own words and saved on your tap ([docs/POSITIONS_CSV.md](docs/POSITIONS_CSV.md)) |
+| **Your settings** | `desk.toml` | equity, approval level, broker cutoff, the risk-free rate with its source and date, the data feed |
+| **Your rules** | `rules/` | the adopted exit rulebook and its sha ([docs/EXIT_RULES.md](docs/EXIT_RULES.md)) |
+| **Your calendar** | `research/calendar.toml` | earnings dates, dividend yields and AM settlement values you state; ex-dividend dates you state or confirm from Alpaca. An unknown date is never zero |
+| **Your criteria** | `structuring.toml` | roll and proposal windows, bands, minimums and objective ([docs/STRUCTURING.md](docs/STRUCTURING.md)) |
+| **NYSE calendar** | `scripts/aegis_desk/market_clock.py` | the 2026 and 2027 holidays and early closes, transcribed from nyse.com; the doctor fails 60 days before it expires |
+| **Pricing models** | `bsm.py`, `lattice.py`, `american.py` | Black-Scholes-Merton with a dividend yield, and a 200-step Cox-Ross-Rubinstein tree as the book's American model of record |
+| **Rule references** | `rules/examples/` | each example rule names its reference class (tastylive management research, OIC/Cboe assignment and pin mechanics, OCC exercise by exception, owner risk control) |
+
+Where each threshold, formula and calendar comes from is in [docs/PROVENANCE.md](docs/PROVENANCE.md).
+
+## Quick start
+
+### Try the demo
+
+```bash
+git clone --depth 1 --branch v2.0.1 https://github.com/fairgradient-ai/aegis-grok-desk.git
+cd aegis-grok-desk
+python3 scripts/opening_bell.py --demo
 ```
 
-Once monitoring is on, a trading day looks like this (New York time):
+It needs no account, no key and no install, only Python 3.9 or later. The data is a recorded, made-up sample, so none
+of it is market data, and the command writes nothing.
 
-| When | What you get |
-| --- | --- |
-| 07:30 | the morning sheet: is the desk healthy, open alerts, contracts expiring this week |
-| 10:05, 12:05, 14:05 | a check of your rules; a message only when something changed |
-| 15:35 | the last check and a one-line summary, always |
-| 16:35 | each of your rules as the price at which it would fire, for your broker's own alerts |
-| 17:10 | the end-of-day brief: profit and loss, alerts, which checks ran |
+### Start
 
-Silence between checks means nothing changed. [docs/MONITORING.md](docs/MONITORING.md) has the whole schedule.
+Open Grok Bot, create a new Bot (it becomes your Aegis Desk Lead), and paste:
 
-## Controls
+> Set up the Aegis options desk from https://github.com/fairgradient-ai/aegis-grok-desk/blob/v2.0.1/skills/aegis-desk-bootstrap-and-onboarding/SKILL.md. Follow that bootstrap skill and the runbook at https://github.com/fairgradient-ai/aegis-grok-desk/blob/v2.0.1/SETUP.md step by step, keep the desk read-only, and finish with the setup receipt.
 
-- **It never trades.** No tool here can send anything but a read-only market-data request, and no Bot holds a
-  brokerage login. You act in your own brokerage account.
-- **One credential, a practice one.** The only one is an Alpaca paper key, which cannot reach a live account. You
-  add it through the secure secret card; it is never pasted in chat.
-- **Every number comes from a tool,** with its source, its data delay and a UTC time. The Bots never do arithmetic.
-- **"Cannot tell" is an answer.** Missing or stale data makes a rule UNAVAILABLE, never a quiet "all clear".
-- **The rules are yours.** Only a rule you adopted can fire, every alert names that rule, and any change to your rules,
-  settings or positions that you have not confirmed is flagged first.
-- **Your tap is the signature.** Saving your positions, adopting rules, confirming a change and each answer about your
-  choices run only after you tap approve in Grok Bot; the card is the confirmation, so there is nothing to type.
-- **It checks at intervals; it is not a live watcher.** The data is 15 minutes delayed, and the free option quotes are
-  approximate (indicative, not exchange quotes), so set your broker's own alerts at the prices the desk gives you. No
-  morning sheet by 08:00 ET on a trading day means the desk is not running.
+It builds the desk, shows you a demo on a sample portfolio, and asks you for a free Alpaca paper key
+([how to get one](docs/FAQ.md#how-do-i-get-an-alpaca-paper-key)). Then say the phrases in
+[How an owner uses it](#how-an-owner-uses-it), starting with "add my positions".
 
-How each control is enforced, and what it does not cover, is in [SECURITY.md](SECURITY.md).
+### Update a desk you already set up
 
-## Runtimes
+Open your Aegis Desk Lead's chat and paste:
+
+> Update my Aegis desk to v2.0.1 following https://github.com/fairgradient-ai/aegis-grok-desk/blob/v2.0.1/docs/UPDATING.md. Keep the desk read-only and finish with the update receipt.
+
+It tells you what changes, moves the desk to the new release after your tap, refreshes the skills, shows any
+Auto-review text to re-paste, and ends with an update receipt. Your positions, rules and settings stay as they are. A
+release-1 desk removes its old Bots and routines only after you confirm the list with one tap
+([docs/UPDATING.md](docs/UPDATING.md), "Release 2.0.0").
+
+### Other runtimes
 
 | Runtime | Setup |
 | --- | --- |
@@ -199,44 +268,132 @@ How each control is enforced, and what it does not cover, is in [SECURITY.md](SE
 
 Grok Bot runs the daily schedule. The other runtimes are for reading the desk and running its tools yourself.
 
-## Inside the repository
+## The desk tools
+
+Every tool takes `--json`, `--schema`, `--timeout`, `--desk-root`, `--offline` and `--now`, and exits by one table:
+0 quiet or ok, 1 error, 2 usage, 10 fired, 20 unavailable. None writes outside the desk root, and none reaches a
+broker. [docs/TOOLS.md](docs/TOOLS.md) lists every flag and output, generated from the tools themselves.
+
+| Job | Tools |
+| --- | --- |
+| **Routines** | `routine.py` (the one entry point), `compose.py` (the message), `decisions.py` (one decision per position), `desk_status.py` (is the desk running?), `heartbeat.py`, `routine_audit.py` |
+| **The book** | `book.py`, `book_check.py`, `exit_check.py`, `quote_cache.py`, `quote_qc.py`, `positions_check.py`, `csv_recon.py` |
+| **Expiry and dates** | `expiry_checklist.py`, `assignment_watch.py`, `decision_calendar.py`, `calendar_check.py`, `dividend_source.py`, `market_clock.py` |
+| **Risk views** | `scenario.py`, `beta_refresh.py`, `vol_context.py`, `trigger_levels.py` |
+| **Your choices, on request** | `roll_analysis.py`, `propose.py`, `exit_ticket.py` |
+| **Your rules** | `rules_adopt.py`, `rules_diff.py`, `rules_replay.py`, `rules_sanity.py` |
+| **Your replies and records** | `rec.py`, `ack.py`, `desk_init.py`, `signal_journal.py`, `weekly_review.py`, `eod_summary.py` |
+| **Checks** | `desk_doctor.py` (twelve checks, one verdict), `alert_lint.py`, `opening_bell.py` (the demo and the first live snapshot) |
+
+Commands that record your own decisions (`--owner-tapped`), `desk_init.py`, `rules_adopt.py`, the structuring tools and
+any write to `positions.csv` run only after you tap approve on an Ask-first card.
+
+## Repository layout
 
 ```text
-SETUP.md    the runbook a Grok Bot follows to build the desk
-agents/     the eight Bot profiles
-skills/     the skills the Bots load
-scripts/    standard-library Python tools and the repository gates
-routines/   the daily schedule and the Auto-review rule texts
-rules/      the desk rule and the example exit rules
-hooks/      the broker-write gate for Claude Code, Grok Build and Cursor
-template/   the Grok Bot template contract
-assets/     the README pictures
-tests/      the tests and the made-up sample desk
-docs/       the pages below
+.
+├── SETUP.md          the runbook a Grok Bot follows to build the desk
+├── agents/           the Desk Lead's profile and the seven seat profiles its role skills come from
+├── skills/           the desk skills and the generated role skills the Bot loads
+├── scripts/          standard-library Python: the desk tools, the aegis_desk library and the repository gates
+├── routines/         manifest-v2.toml (the four routines), manifest.toml (release 1), the Auto-review texts
+├── rules/            the desk rule and the example exit rules and limits
+├── hooks/            the broker-write gate for Claude Code, Grok Build and Cursor
+├── template/         the Grok Bot template contract (grok-bot.json)
+├── tests/            unit, gate and oracle tests, and the made-up sample desks under tests/fixtures/
+├── docs/             the owner and maintainer docs below
+├── assets/           the README pictures and their generator (assets/src/)
+└── plugin.json, .claude-plugin/, .grok-plugin/, .cursor-plugin/, .agents/, gemini-extension.json
 ```
+
+| Folder README | What's in it |
+| --- | --- |
+| [scripts/README.md](scripts/README.md) | every gate, library module and tool, one line each |
+| [skills/README.md](skills/README.md) | every skill and who loads it |
+| [rules/examples/README.md](rules/examples/README.md) | the example rulebook and its reference classes |
+| [assets/src/README.md](assets/src/README.md) | the README pictures and how to rebuild them |
+
+## Controls
+
+- **It never trades.** No tool here can send anything but a read-only market-data request, and no Bot holds a
+  brokerage login. You act in your own brokerage account.
+- **One credential, a practice one.** The only one is an Alpaca paper key, which cannot reach a live account. You add
+  it through the secure secret card; it is never pasted in chat.
+- **Every number comes from a tool,** with its source, its data delay and a UTC time. The Bot never does arithmetic.
+- **"Cannot tell" is an answer.** Missing or stale data makes a rule UNAVAILABLE, never a quiet "all clear".
+- **The rules are yours.** Only a rule you adopted can fire, every card names that rule, and any change to your rules,
+  settings or positions that you have not confirmed is flagged first.
+- **Your tap is the signature.** Saving your positions, adopting rules, confirming a change and each answer about your
+  choices run only after you tap approve in Grok Bot.
+- **It checks at intervals; it is not a live watcher.** The data is 15 minutes delayed and the free option quotes are
+  approximate, so set your broker's own alerts at the prices the Close gives you. No message by the time on the status
+  line means the desk stopped.
+
+How each control is enforced, and what it does not cover, is in [SECURITY.md](SECURITY.md).
+
+## Tests and gates
+
+```bash
+bash scripts/check.sh   # the whole gate, standard library only, no network
+```
+
+`check.sh` runs, in order: the structural lint of agents, skills, links, emoji, script mentions and version pins; the
+Python 3.9 syntax floor; the sub-gates `check_manifests.py`, `check_no_write_paths.py` (the AST no-write gate and the
+prose scanner) and `check_grok_template.py`; the unit tests with their count floor (`scripts/test_count_floor.txt`);
+the command journeys (`cli_journeys.py`, every published command as a subprocess on a copy of a fixture desk); and the
+drift checks of `docs/TOOLS.md` and the role skills.
+
+- One test module: `python3 -m unittest tests.engine.test_exit_rules`
+- The QuantLib cross-check, where QuantLib is installed: `python3 -m unittest tests.oracle.test_quantlib_oracle`
+  (it skips without QuantLib; the `oracle.yml` job is where it runs)
+- After editing a tool's flags: `python3 scripts/gen_tools_doc.py`; after editing an agent's System prompt:
+  `python3 scripts/gen_role_skills.py`; after editing the pictures: `python3 assets/src/build_graphics.py`
+
+CI runs the same `check.sh` on Python 3.9, 3.10, 3.12 and 3.13, and the oracle job on every push.
+
+## Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| **`not a paper key`** | The key came from the Live dashboard. Remove it, switch the Alpaca dashboard to Paper Trading, generate a new pair and add it through the secret card ([FAQ](docs/FAQ.md#how-do-i-get-an-alpaca-paper-key)) |
+| **No message by the time on the status line** | The desk stopped. Say "status" to the Lead; it runs `desk_status.py` and the doctor. Until it is fixed, rely on your broker's own alerts |
+| **`git refuses this checkout`** | Approve `git config --global --add safe.directory /workspace/aegis-grok-desk` as the account that runs the routines, then rerun the doctor ([SETUP.md](SETUP.md), 9.3) |
+| **`the desk checkout is not the pinned release`** | Something wrote into the checkout or moved it off the tag, and no step ran. The Lead lists the changed paths read-only and you decide ([playbook](skills/aegis-desk-incident-playbooks/SKILL.md)) |
+| **UNAVAILABLE on a position** | A quote is missing, stale or too wide, or a date is unknown. The card names the reason; for a date, say "update the calendar" |
+| **A quota or subscription error** | The 200-a-minute budget or the feed refused a request; the run stops fetching for the rest of the run and says so ([skill](skills/aegis-market-data-budget-and-quality/SKILL.md)) |
+| **Anything else** | `python3 scripts/desk_doctor.py --desk-root /workspace/aegis-desk` prints each check and its fix; the playbooks are in [aegis-desk-incident-playbooks](skills/aegis-desk-incident-playbooks/SKILL.md) |
+
+## Releases and branches
+
+- `main` is the integration branch. Changes arrive by pull request, with `bash scripts/check.sh` green and the
+  pull-request checklist ([template](.github/pull_request_template.md)) filled in.
+- A release is a tag on `main`: the Release workflow (`release.yml`, started by hand) runs the gate and publishes the
+  tag and the GitHub Release; [docs/RELEASE.md](docs/RELEASE.md) is the checklist. Desks pin a tag, never a branch.
+- The first change after a tag is `python3 scripts/release_bump.py <next>`, which moves every version pin at once.
+- Work is tracked in Linear (team FairGradient): every pull request names its issue (`FAI-<n>`).
+
+## Docs, help and credit
 
 | Doc | |
 | --- | --- |
+| [SETUP.md](SETUP.md) | the runbook the Bot follows |
+| [Updating](docs/UPDATING.md) | every step of an update, how to go back, what changes in each release |
+| [Recommendations](docs/RECOMMEND.md) | the cards, the table behind them, "recommend on" |
 | [FAQ](docs/FAQ.md) | the paper key, the data delay, rules, positions, advice |
-| [Monitoring](docs/MONITORING.md) | the schedule, what posts when, how to tell the desk is running |
+| [Monitoring](docs/MONITORING.md) | how to tell the desk is running |
 | [Exit rules](docs/EXIT_RULES.md) | the rule language and how a rule changes |
 | [Positions file](docs/POSITIONS_CSV.md) | the format of your positions |
-| [Structuring Desk](docs/STRUCTURING.md) | criteria, answers and limits |
-| [How it fits together](docs/ARCHITECTURE.md) | files, roles, trust boundaries |
-| [Roadmap](docs/ROADMAP.md) | every step after Stage 1, in order, what each one had to prove, and your answers to its questions |
-| [Tool reference](docs/TOOLS.md) | every tool's flags and output, generated from the tools |
-| [Skills index](skills/README.md) | every skill and who loads it |
+| [Structuring](docs/STRUCTURING.md) | criteria, answers and limits |
+| [Architecture](docs/ARCHITECTURE.md) · [Provenance](docs/PROVENANCE.md) | files, roles, trust boundaries; where every number comes from |
+| [Roadmap](docs/ROADMAP.md) | every step after Stage 1, what each one had to prove |
+| [Tool reference](docs/TOOLS.md) | every tool's flags and output, generated |
 | [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) | |
-
-## Help
 
 - **Questions:** start with the [FAQ](docs/FAQ.md).
 - **Bugs:** [open an issue](https://github.com/fairgradient-ai/aegis-grok-desk/issues) with the command and its
   output. Never include a key, an account number or your positions.
 - **Security:** report privately, as [SECURITY.md](SECURITY.md) describes.
 - **Updates:** watch the repository's [releases](https://github.com/fairgradient-ai/aegis-grok-desk/releases).
-
-## License and credit
 
 MIT licensed (FairGradient); see [LICENSE](LICENSE). Repository mechanics are adapted from
 [HyperGrok Trading Desk](https://github.com/galleonlabs/hypergrok-trading-desk) by Andrew Wilkinson and Galleon Labs,
@@ -246,3 +403,5 @@ Aegis Desk's own.
 Aegis Desk is documentation and tools, and its alerts are not personalized investment advice. The Structuring Desk's
 answers are personalized suggestions computed from your own criteria; counsel review of their wording is pending
 ([docs/RELEASE.md](docs/RELEASE.md), step 4). Options involve substantial risk.
+
+<p align="center"><sub>© 2026 FairGradient · <a href="https://github.com/fairgradient-ai/aegis-grok-desk">fairgradient-ai/aegis-grok-desk</a></sub></p>
